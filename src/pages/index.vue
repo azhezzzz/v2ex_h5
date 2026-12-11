@@ -21,30 +21,31 @@ const themes = [
   { value: 'dark', label: '深色' },
   { value: 'system', label: '跟随系统' },
 ] as const
-const endpoints = ['health', 'hot'] as const
-type Endpoint = typeof endpoints[number]
-const endpointUrls = computed(() => ({ health: '/api/health', hot: buildV2exApiUrl('/topics/hot.json') }))
-const results = reactive<Record<Endpoint, { pending: boolean; message: string }>>({
-  health: { pending: false, message: '' },
-  hot: { pending: false, message: '' },
-})
+const hotTopicsUrl = computed(() => buildV2exApiUrl('/topics/hot.json'))
+const result = reactive({ pending: false, message: '', failed: false })
 
-async function check(endpoint: Endpoint) {
-  const result = results[endpoint]
+async function check() {
   result.pending = true
   result.message = '请求中…'
+  result.failed = false
   try {
-    const response = await fetch(endpointUrls.value[endpoint], { signal: AbortSignal.timeout(10_000) })
+    const response = await fetch(hotTopicsUrl.value, {
+      signal: AbortSignal.timeout(10_000), credentials: 'omit', cache: 'no-store',
+    })
     if (!response.ok) {
+      result.failed = true
       const retryLater = response.status === 429 || response.status >= 500
       result.message = `HTTP ${response.status}${retryLater ? ' · 请稍后重试' : ''}`
       return
     }
     const data: unknown = await response.json()
+    result.failed = !Array.isArray(data)
     result.message = Array.isArray(data) ? `HTTP ${response.status} · ${data.length} 条主题` :
-      `HTTP ${response.status} · ${JSON.stringify(data)}`
+      `HTTP ${response.status} · 响应格式异常，预期为主题列表`
   } catch (error) {
-    result.message = error instanceof DOMException && error.name === 'TimeoutError' ? '请求超时' : '请求失败'
+    result.failed = true
+    result.message = error instanceof Error && error.name === 'TimeoutError'
+      ? '请求超时' : '请求失败 · 可能是 CORS 或网络问题'
   } finally {
     result.pending = false
   }
@@ -53,7 +54,7 @@ async function check(endpoint: Endpoint) {
 
 <template>
   <section class="grid gap-4 rounded-lg bg-surface p-5">
-    <h1 class="text-xl font-semibold">Phase 0a 验证</h1>
+    <h1 class="text-xl font-semibold">Phase 0b 验证</h1>
 
     <fieldset class="space-y-2">
       <legend class="text-sm font-medium">主题</legend>
@@ -81,11 +82,15 @@ async function check(endpoint: Endpoint) {
     </dl>
 
     <div class="grid gap-2 border-t border-border pt-4">
-      <div v-for="endpoint in endpoints" :key="endpoint">
-        <button type="button" class="control max-w-full break-all text-sm" :disabled="results[endpoint].pending" @click="check(endpoint)">
-          测试 {{ endpointUrls[endpoint] }}
+      <div>
+        <button type="button" class="control max-w-full break-all text-sm" :disabled="result.pending" @click="check">
+          测试 {{ hotTopicsUrl }}
         </button>
-        <p class="mt-1 break-words text-sm text-ink-secondary" aria-live="polite">{{ results[endpoint].message }}</p>
+        <p class="mt-1 break-words text-sm text-ink-secondary" aria-live="polite">{{ result.message }}</p>
+      </div>
+      <div v-if="result.failed" class="grid gap-2">
+        <p class="text-sm text-ink-secondary">请前往个人库，设置支持浏览器 CORS 的 API 代理前缀。</p>
+        <RouterLink class="control justify-self-start" to="/library">前往个人库设置代理</RouterLink>
       </div>
     </div>
 

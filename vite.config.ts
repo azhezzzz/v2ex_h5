@@ -11,8 +11,7 @@ const { version: appVersion } = JSON.parse(
 
 const appConfig = JSON.stringify({
   version: appVersion,
-  defaultApiBase: '/api/v2ex',
-  defaultCdnBase: 'https://cdn.v2ex.com',
+  defaultApiBase: 'https://www.v2ex.com',
 })
 
 const appConfigPlugin: Plugin = {
@@ -33,25 +32,6 @@ const appConfigPlugin: Plugin = {
   },
 }
 
-const health: Plugin = {
-  name: 'dev-health',
-  configureServer(server) {
-    server.middlewares.use((request, response, next) => {
-      if (request.url?.split('?')[0] !== '/api/health') return next()
-
-      response.setHeader('Cache-Control', 'no-store')
-      response.setHeader('Content-Type', 'application/json')
-      if (request.method !== 'GET') {
-        response.statusCode = 405
-        response.setHeader('Allow', 'GET')
-        response.end(JSON.stringify({ error: 'Method not allowed' }))
-        return
-      }
-      response.end(JSON.stringify({ ok: true, service: 'vite-dev' }))
-    })
-  },
-}
-
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
@@ -60,7 +40,6 @@ export default defineConfig({
     VueRouter({ dts: 'typed-router.d.ts', caseSensitive: false }),
     Vue(),
     tailwindcss(),
-    health,
     appConfigPlugin,
     VitePWA({
       registerType: 'prompt',
@@ -83,10 +62,12 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{html,js,css,png,svg}'],
-        navigateFallbackDenylist: [/^\/api\//],
+        globIgnores: ['**/api/**', '**/app-config.json'],
+        navigateFallbackDenylist: [/^\/api(?:\/|\?|$)/, /^\/app-config\.json(?:\?|$)/],
         runtimeCaching: [{
           urlPattern: ({ request, url }) => request.destination === 'image' &&
-            !url.pathname.startsWith('/api/') &&
+            !/\/api(?:\/|$)/.test(url.pathname) &&
+            url.pathname !== '/app-config.json' &&
             /(^|\.)v2ex\.(com|co)$/.test(url.hostname),
           handler: 'CacheFirst',
           options: {
@@ -98,13 +79,4 @@ export default defineConfig({
       },
     }),
   ],
-  server: {
-    proxy: {
-      '^/api/v2ex/': {
-        target: 'https://www.v2ex.com',
-        changeOrigin: true,
-        rewrite: path => path.replace(/^\/api\/v2ex/, '/api'),
-      },
-    },
-  },
 })

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { normalizeApiBase, usePreferences } from '../composables/usePreferences'
+import { buildV2exApiUrlWithBase, normalizeApiBase, usePreferences } from '../composables/usePreferences'
 import { usePwa } from '../composables/usePwa'
 
 definePage({ meta: { title: '个人库', tab: '/library', showTabbar: true, stack: 'root' } })
@@ -39,7 +39,7 @@ async function testConnection() {
   const testedBase = result.value
   message.value = `正在测试 ${testedBase}…`
   try {
-    const response = await fetch(`${testedBase}/topics/hot.json`, {
+    const response = await fetch(buildV2exApiUrlWithBase(testedBase, '/topics/hot.json'), {
       signal: AbortSignal.timeout(10_000), credentials: 'omit', cache: 'no-store',
     })
     if (response.status === 403) message.value = 'HTTP 403 · 上游拒绝（可能被防护拦截）'
@@ -74,7 +74,7 @@ async function testConnection() {
       <input id="api-base" v-model="draft" class="field-input" type="text" inputmode="url"
         autocomplete="off" autocapitalize="off" :spellcheck="false" :disabled="pending"
         :aria-invalid="Boolean(validationError)" aria-describedby="api-help api-error api-active"
-        placeholder="/api/v2ex 或 https://your-proxy.example.com/api">
+        placeholder="https://www.v2ex.com">
       <p id="api-error" class="text-sm text-danger" aria-live="polite">{{ validationError }}</p>
       <p id="api-active" class="break-words text-sm text-ink-secondary">
         当前生效（{{ isCustomApiBase ? '自定义' : '默认' }}）：{{ resolvedApiBase }}
@@ -88,7 +88,10 @@ async function testConnection() {
       </div>
       <p class="break-words text-sm text-ink-secondary" role="status">{{ message }}</p>
       <p id="api-help" class="text-sm text-ink-secondary">
-        默认走内置 /api/v2ex；自定义地址需支持浏览器 CORS。后续若配合 V2EX v2 Token 使用，Token 将发送至该代理，仅限填写可信自建反代。
+        默认 https://www.v2ex.com，接口自动拼接 /api/...。V2EX 官方接口不支持浏览器 CORS，
+        如需在浏览器直接访问，请填写支持 CORS 的代理前缀，例如
+        https://your-proxy.example.com/https://www.v2ex.com。
+        后续若配合 V2EX v2 Token 使用，Token 将发送至该代理，仅限填写可信自建反代。
       </p>
     </section>
 

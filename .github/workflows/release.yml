@@ -19,6 +19,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
+      - run: npx wrangler deploy --dry-run
       - run: git push origin HEAD:refs/heads/release --force
       - run: gh release create "${GITHUB_REF_NAME}" --generate-notes
         env:
