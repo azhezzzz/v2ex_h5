@@ -1,6 +1,6 @@
 {
   "name": "v2ex-h5",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "scripts": {
     "dev": "vite",
     "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.worker.json --noEmit",
