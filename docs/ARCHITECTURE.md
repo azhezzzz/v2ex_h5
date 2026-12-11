@@ -10,15 +10,12 @@
 │  页面：KeepAlive + 独立滚动容器      壳层：顶栏 / Tabbar / 浮层   │
 │  数据：TanStack Query（匿名快照持久化）+ IndexedDB 个人库          │
 │  SW：仅 App Shell 预缓存 + 限量 V2EX 图片                         │
-└───────────────┬──────────────────────────────────────────────────┘
-                │ 同源 /api/v2ex/*      /app-config.json（no-cache）
-┌───────────────▼──────────────────────────────────────────────────┐
-│  Cloudflare Workers + Static Assets                              │
-│  静态资源直出；仅 /api/* 进入 worker/index.ts                     │
-│  GET 白名单 + 参数白名单 + Cache API（仅匿名 200）                │
-└───────────────┬──────────────────────────────────────────────────┘
-                ▼
-        https://www.v2ex.com/api/*
+└───────────────┬───────────────────────────────┬──────────────────┘
+                │ 静态资源 + /app-config.json    │ ${apiBase}/api/*
+┌───────────────▼────────────────┐   ┌──────────▼──────────────────┐
+│  Cloudflare Static Assets      │   │  默认 https://www.v2ex.com  │
+│  纯静态托管 dist/ + SPA 回退    │   │  或用户配置的 CORS 反代前缀 │
+└────────────────────────────────┘   └─────────────────────────────┘
 ```
 
 ## 2. 目录结构
@@ -27,7 +24,6 @@
 v2ex_h5/
 ├── .github/workflows/release.yml   # v* tag → 校验 → 推送 release 分支 → CF 部署
 ├── docs/                           # 三份规范文档
-├── worker/index.ts                 # 同源边缘反代（/api/v2ex/*）
 ├── public/                         # _headers、favicon、PWA 图标
 ├── src/
 │   ├── pages/                      # 文件路由（扁平点语法）
@@ -37,7 +33,7 @@ v2ex_h5/
 │   │   ├── t.[id].vue              # /t/:id     帖子详情
 │   │   └── go.[name].vue           # /go/:name  节点帖子流
 │   ├── router/index.ts             # 路由实例与 RouteMeta 类型
-│   ├── api/                        # 请求封装、类型、Query 定义（Phase 2 起）
+│   ├── api/                        # 请求封装、类型、Query 定义（Phase 1 起）
 │   ├── stores/                     # 全局状态（按需）
 │   ├── composables/                # 项目特有 hooks（优先 @vueuse/core）
 │   ├── components/                 # nav/ topic/ overlay/
@@ -46,7 +42,7 @@ v2ex_h5/
 │   └── main.ts
 ├── index.html                      # PWA meta + 首帧主题/字号脚本
 ├── vite.config.ts                  # VueRouter()（早于 Vue()）+ Tailwind + PWA + app-config
-├── wrangler.jsonc                  # Workers + Static Assets
+├── wrangler.jsonc                  # Cloudflare Static Assets 纯静态部署
 └── .release-it.json                # 发版配置
 ```
 
@@ -79,48 +75,35 @@ v2ex_h5/
 - v1 热门 / 最新 / 节点流不能翻页，到底部如实提示「当前接口仅提供近期帖子」。
 - 将来接入真分页时：`IntersectionObserver` 的 `root` 必须是当前页的滚动容器；加并发锁、失败可重试、遇到空页或重复页即停止；不为拼 `@某人` 对话链自动拉取全部分页。
 
-## 5. Cloudflare Worker 反代
+## 5. 纯静态部署与 API 地址配置
 
-- **部署**：`wrangler.jsonc` 中 `main: ./worker/index.ts`，`assets.run_worker_first: ["/api/*"]`，`not_found_handling: single-page-application`。
-- **白名单**：仅 `GET`；上游固定 `https://www.v2ex.com/api`；路径与参数（`id`、`node_name`、`topic_id`、`name`、`username`、`p`）白名单校验。
-- **缓存**：匿名请求用 `caches.default` 缓存 `200` 响应；`429` / `5xx` 透传不缓存。
-
-| 路径 | TTL |
-| --- | --- |
-| `/topics/hot.json` | 60s |
-| `/topics/latest.json` | 45s |
-| `/topics/show.json` | 45s |
-| `/replies/show.json` | 30s |
-| `/nodes/show.json` | 3600s |
-| `/nodes/all.json` | 86400s |
-| `/members/show.json` | 600s |
-
-- **v2 路由**：Worker 中已有的 v2 路由与 Token 隔离逻辑保留（带 Token 跳过缓存、`private, no-store`）。前端在 Phase 4 之前不接入 v2。
-
-### 自定义 `apiBase`
-
-设置页可把 API 前缀改为用户自建的 CORS 反代（默认 `/api/v2ex`），提供连通性测试与恢复默认；切换时清空 Query 缓存。本站 Worker 不接受任意目标域名。
+- **部署形态**：纯静态 SPA + PWA，由 Cloudflare Workers Static Assets 直接托管 `dist/`（`wrangler.jsonc` 仅配置 `assets: { directory: "./dist", not_found_handling: "single-page-application" }`，不含后端 Worker 代码）。
+- **站点前缀（`apiBase`）**：
+  - 默认值为 `https://www.v2ex.com`（代码仓库不硬编码私人代理域名）。
+  - 所有接口统一按 `${apiBase}/api/<path>` 拼接（例如 `${apiBase}/api/topics/hot.json`）；用户输入末尾的 `/` 或 `/api` 时自动规范化去掉。
+  - 因为 V2EX 官方接口未开放浏览器 CORS，浏览器直连默认地址会遇到跨域拦截；用户在设置页填入自己可用的 CORS 反代前缀（例如 `https://your-proxy.example.com/https://www.v2ex.com`）即可正常拉取数据。
+  - 设置页提供连通性测试与恢复默认；切换地址时清空 Query 缓存；请求因 CORS / 网络失败时引导前往设置页配置代理。
 
 ## 6. PWA 与版本更新
 
-- **SW（`vite-plugin-pwa`，`registerType: 'prompt'`）**：只预缓存 App Shell（HTML / JS / CSS / 图标），并以 `CacheFirst` 缓存 `*.v2ex.com` / `*.v2ex.co` 图片（150 张、7 天）；`/api/*` 与 `/app-config.json` 一律不经 SW。
+- **SW（`vite-plugin-pwa`，`registerType: 'prompt'`）**：只预缓存 App Shell（HTML / JS / CSS / 图标），并以 `CacheFirst` 缓存 `*.v2ex.com` / `*.v2ex.co` 图片（150 张、7 天）；V2EX API 请求与 `/app-config.json` 一律不经 SW 缓存。
 - **版本检测**：构建时在 `index.html` 写入 `<meta name="app-version">`，并产出 `/app-config.json`（`no-cache`）。打开页面、切回前台、网络恢复、手动检查时拉取它，与运行中的 `__APP_VERSION__` 比对；不一致则提示新版本并调用 `registration.update()`，新 SW 就绪后由用户点击切换。
-- **`app-config.json` 只放随版本发布的公开配置**：`version`、默认 `apiBase`，将来可加 `minVersion`（强制更新）、公告、功能开关。不放用户偏好、Token 等任何敏感信息。
+- **`app-config.json` 只放随版本发布的公开配置**：`version`、`defaultApiBase`（`https://www.v2ex.com`），将来可加 `minVersion`（强制更新）、公告、功能开关。不放用户偏好、Token 等任何敏感信息。
 - **`public/_headers`**：`/sw.js`、`/manifest.webmanifest`、`/app-config.json` 为 `no-cache`；`/assets/*` 为 `immutable`。
 
 ## 7. 发布流程
 
 1. 本地 `npm run release`：`release-it` 先跑 typecheck + build，再改版本号、提交、打 `vX.Y.Z` tag 并推送。
-2. GitHub Actions（`release.yml`）收到 `v*` tag：`npm ci` → typecheck → build → 推送到 `release` 分支 → 创建 GitHub Release。
+2. GitHub Actions（`release.yml`）收到 `v*` tag：`npm ci` → typecheck → build → `npx wrangler deploy --dry-run` → 推送到 `release` 分支 → 创建 GitHub Release。
 3. Cloudflare 原生 Git 集成监听 `release` 分支，自动构建并部署（`NODE_VERSION=22`）。全程无需在 GitHub 中存放 CF Token。
 
 ## 8. 阶段计划
 
-- [x] **Phase 0a 最小可部署底座**：文件路由 + 三个 Tab 与两个详情占位页、Token / 主题 / 阅读字号、玻璃 Tabbar、Worker 反代、PWA 提示更新 + `app-config.json` 版本检测、自定义 `apiBase`、release-it + Actions。
-- [ ] **Phase 0b 底座完善**：
-  - [ ] `app-config.json` 删除 `defaultCdnBase`
-  - [ ] 开发环境用 `@cloudflare/vite-plugin` 运行真实 Worker，替代 Vite 简单代理
-  - [ ] `release.yml` 增加 `npx wrangler deploy --dry-run`
+- [x] **Phase 0a 最小可部署底座**：文件路由 + 三个 Tab 与两个详情占位页、Token / 主题 / 阅读字号、玻璃 Tabbar、PWA 提示更新 + `app-config.json` 版本检测、自定义 API 前缀、release-it + Actions。
+- [x] **Phase 0b 转为纯静态架构**：
+  - [x] 移除 `worker/index.ts`、`tsconfig.worker.json` 与 Vite 开发代理，`wrangler.jsonc` 改为纯静态 Assets 配置
+  - [x] 默认站点前缀改为 `https://www.v2ex.com`（统一拼 `/api/...`，兼容末尾 `/` 与 `/api`），`app-config.json` 删除 `defaultCdnBase`
+  - [x] `release.yml` 增加 `npx wrangler deploy --dry-run`
 - [ ] **Phase 1 阅读 MVP**：TanStack Query + 匿名快照持久化、DOMPurify；首页热门 / 最新 → 详情 → 回复；KeepAlive + 滚动恢复 + 返回按钮；展示快照刷新。
 - [ ] **Phase 2 节点与个人库**：节点广场与搜索、固定节点、收藏 / 历史 / 已读。
 - [ ] **Phase 3 体验增强（按真机体感决定）**：下拉刷新、图片灯箱、`@某人` 对话 Sheet、长回复虚拟列表、横滑切 Tab、PWA 独立模式跟手返回。

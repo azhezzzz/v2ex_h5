@@ -53,20 +53,19 @@
 
 ## 6. 数据与安全
 
-- **Service Worker 严禁缓存 `/api/*` 与 `/app-config.json`**；离线数据只由 TanStack Query + IndexedDB 承担。
-- `worker/index.ts` 上游固定 `https://www.v2ex.com/api`，只允许 GET + 路径 / 参数白名单，**严禁做成开放代理**；只缓存匿名的 `200` 响应。
-- 带 `X-V2EX-Token` 的请求：
-  - 边缘返回 `private, no-store`，不缓存、不记录日志；
+- **Service Worker 严禁缓存任何 API 请求与 `/app-config.json`**；离线数据只由 TanStack Query + IndexedDB 承担。
+- 仓库与构建产物**禁止硬编码私人代理域名或 Token**；默认站点前缀为 `https://www.v2ex.com`，用户自定义代理仅存在浏览器本地 `localStorage`。
+- 后续接入 v2 Token 时：
   - Query Key 中禁止放原始 Token，鉴权数据永不持久化；
-  - 更换或清除 Token 时清空相关缓存。
+  - 更换或清除 Token 时清空相关缓存；
+  - 自定义代理与 Token 同时存在时，界面必须提示 Token 会发往该代理。
 - 帖子与回复 HTML 一律经 `DOMPurify` 清洗；外链图片加 `referrerpolicy="no-referrer"`、`loading="lazy"`、`decoding="async"`；站内帖子与节点链接走应用内路由。
 - 列表摘要只能作为 `placeholderData`，不得写入详情缓存。
 - `app-config.json` 只放公开配置，禁止放任何敏感信息。
-- 自定义 `apiBase` 与 Token 同时存在时，界面必须提示 Token 会发往该代理。
 
 ## 7. 验证、Git 与发版
 
 - 提交前必须通过：`npm run typecheck`、`npm run build`、`npx wrangler deploy --dry-run`。
 - 手势与流畅度以 iOS 真机 Safari / PWA 实测为准。
-- 提交信息使用 Conventional Commits 英文类型前缀 + 中文描述，例如 `feat(nav): 实现页面缓存与滚动恢复`、`fix(worker): 修复带 Token 请求被缓存`。
+- 提交信息使用 Conventional Commits 英文类型前缀 + 中文描述，例如 `feat(nav): 实现页面缓存与滚动恢复`、`fix(api): 修复代理前缀末尾斜杠拼接`。
 - 发版只用 `npm run release`；平时推送 `main` 不会触发部署。
