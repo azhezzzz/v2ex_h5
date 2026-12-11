@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
+import { onActivated, onDeactivated, onMounted, ref } from 'vue'
 
 export interface PageScrollState { top: number; touching: boolean; active: boolean; restoring: boolean }
 withDefaults(defineProps<{ noTabbar?: boolean }>(), { noTabbar: false })
@@ -9,22 +9,22 @@ let savedTop = 0
 let active = true
 let touching = false
 let restoring = true
-let frame = 0
 function publish() {
-  emit('state', { top: element.value?.scrollTop ?? savedTop, touching, active, restoring })
+  emit('state', { top: active ? element.value?.scrollTop ?? savedTop : savedTop, touching, active, restoring })
 }
-async function restore() {
+function restore() {
   active = true
   restoring = true
+  // Mounted/activated hooks run after insertion, before the browser paints.
+  if (element.value) element.value.scrollTop = savedTop
+  restoring = false
   publish()
-  await nextTick()
-  cancelAnimationFrame(frame)
-  frame = requestAnimationFrame(() => {
-    if (!active) return
-    if (element.value) element.value.scrollTop = savedTop
-    restoring = false
-    publish()
-  })
+}
+function onScroll() {
+  // KeepAlive detaches the DOM before deactivated; its scrollTop may then be zero.
+  if (!active || restoring) return
+  savedTop = element.value?.scrollTop ?? savedTop
+  publish()
 }
 function touch(value: boolean) { touching = value; publish() }
 function scrollToTop() {
@@ -35,18 +35,15 @@ function scrollToTop() {
 onMounted(restore)
 onActivated(restore)
 onDeactivated(() => {
-  savedTop = element.value?.scrollTop ?? savedTop
   active = false
   touching = false
-  cancelAnimationFrame(frame)
   publish()
 })
-onBeforeUnmount(() => cancelAnimationFrame(frame))
 defineExpose({ scrollToTop })
 </script>
 
 <template>
-  <main ref="element" class="page-scroll" :class="{ 'no-tabbar': noTabbar }" @scroll.passive="publish"
+  <main ref="element" class="page-scroll" :class="{ 'no-tabbar': noTabbar }" @scroll.passive="onScroll"
     @touchstart.passive="touch(true)" @touchend.passive="touch(false)" @touchcancel.passive="touch(false)">
     <div class="page-content"><slot /></div>
   </main>
