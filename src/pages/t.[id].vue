@@ -39,7 +39,6 @@ function refresh() { void topicQuery.refetch(); void replyQuery.refetch() }
           <span>{{ topic.replies }} 回复</span>
         </div>
       </div>
-      <p v-if="isPlaceholderData" class="text-xs text-ink-tertiary" role="status">正在加载完整主题…</p>
       <SanitizedHtml v-if="topic.content_rendered || topic.content" :html="topic.content_rendered" :text="topic.content" />
       <CacheStatus v-if="!isPlaceholderData" :updated-at="topicQuery.dataUpdatedAt.value" :failed="topicQuery.isError.value" />
     </article>
