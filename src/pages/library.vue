@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { f7Button } from 'framework7-vue'
 import { ref, watch } from 'vue'
 import { buildV2exApiUrlWithBase, normalizeApiBase, readingScales, usePreferences } from '../composables/usePreferences'
 import { usePwa } from '../composables/usePwa'
 import PageScaffold from '../components/nav/PageScaffold.vue'
 
-definePage({ meta: { title: '个人库', tab: '/library', showTabbar: true, stack: 'root' } })
 
 const appVersion = __APP_VERSION__
 const { status, needRefresh, checkingUpdate, updateCheckMessage, checkForUpdate, applyUpdate } = usePwa()
@@ -70,7 +70,7 @@ async function testConnection() {
 </script>
 
 <template>
-  <PageScaffold>
+  <PageScaffold tab-content>
   <section class="grid gap-3 rounded-lg bg-surface p-5">
     <h1 class="text-xl font-semibold">个人库</h1>
     <p class="reading text-ink-secondary">收藏和浏览历史将在后续阶段开放。</p>
@@ -80,15 +80,15 @@ async function testConnection() {
       <fieldset class="grid gap-2">
         <legend class="text-sm font-medium">外观主题</legend>
         <div class="flex flex-wrap gap-2">
-          <button v-for="option in themes" :key="option.value" class="control" type="button"
-            :aria-pressed="theme === option.value" @click="theme = option.value">{{ option.label }}</button>
+          <f7-button v-for="option in themes" :key="option.value" class="control" type="button"
+            :aria-pressed="theme === option.value" @click="theme = option.value">{{ option.label }}</f7-button>
         </div>
       </fieldset>
       <fieldset class="grid gap-2">
         <legend class="text-sm font-medium">阅读字号</legend>
         <div class="flex flex-wrap gap-2">
-          <button v-for="scale in readingScales" :key="scale" class="control" type="button"
-            :aria-pressed="readingScale === scale" @click="readingScale = scale">{{ scale }}</button>
+          <f7-button v-for="scale in readingScales" :key="scale" class="control" type="button"
+            :aria-pressed="readingScale === scale" @click="readingScale = scale">{{ scale }}</f7-button>
         </div>
       </fieldset>
       <p class="reading">阅读是一场安静的对话。在这里，找到适合自己的字号。</p>
@@ -106,11 +106,11 @@ async function testConnection() {
         当前生效（{{ isCustomApiBase ? '自定义' : '默认' }}）：{{ resolvedApiBase }}
       </p>
       <div class="flex flex-wrap gap-2">
-        <button type="button" class="control" :disabled="pending" @click="save">保存</button>
-        <button type="button" class="control" :disabled="pending" @click="testConnection">
+        <f7-button type="button" class="control" :disabled="pending" @click="save">保存</f7-button>
+        <f7-button type="button" class="control" :disabled="pending" @click="testConnection">
           {{ pending ? '测试中…' : '测试连通性' }}
-        </button>
-        <button type="button" class="control" :disabled="pending" @click="reset">恢复默认</button>
+        </f7-button>
+        <f7-button type="button" class="control" :disabled="pending" @click="reset">恢复默认</f7-button>
       </div>
       <p class="break-words text-sm text-ink-secondary" role="status">{{ message }}</p>
       <p id="api-help" class="text-sm text-ink-secondary">
@@ -124,10 +124,10 @@ async function testConnection() {
     <div class="grid gap-2 border-t border-border pt-3">
       <div class="flex flex-wrap items-center gap-2">
         <p class="text-sm text-ink-secondary">当前版本 v{{ appVersion }}</p>
-        <button class="control" type="button" :disabled="checkingUpdate" @click="checkForUpdate(true)">
+        <f7-button class="control" type="button" :disabled="checkingUpdate" @click="checkForUpdate(true)">
           {{ checkingUpdate ? '检查中…' : '检查更新' }}
-        </button>
-        <button v-if="needRefresh" class="control" type="button" @click="applyUpdate()">立即更新</button>
+        </f7-button>
+        <f7-button v-if="needRefresh" class="control" type="button" @click="applyUpdate()">立即更新</f7-button>
       </div>
       <p class="text-sm text-ink-secondary" role="status">PWA · {{ status }}</p>
       <p class="text-sm text-ink-secondary" role="status">{{ updateCheckMessage }}</p>

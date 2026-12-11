@@ -6,8 +6,8 @@
 
 ```text
 ┌──────────────────────── 浏览器 / iOS PWA ────────────────────────┐
-│  Vue 3.5 + TS + Vite 8 + Tailwind v4 + Konsta v5 + Vue Router 5  │
-│  页面：KeepAlive + 独立滚动容器      壳层：顶栏 / Tabbar / 浮层   │
+│  Vue 3.5 + TS + Vite 8 + Tailwind v4 + Framework7 Vue           │
+│  导航：Framework7 View / Router    壳层：顶栏 / Tabbar / 浮层    │
 │  数据：TanStack Query（匿名快照持久化）+ IndexedDB 个人库          │
 │  SW：仅 App Shell 预缓存 + 限量 V2EX 图片                         │
 └───────────────┬───────────────────────────────┬──────────────────┘
@@ -26,13 +26,14 @@ v2ex_h5/
 ├── docs/                           # 三份规范文档
 ├── public/                         # _headers、favicon、PWA 图标
 ├── src/
-│   ├── pages/                      # 文件路由（扁平点语法）
+│   ├── pages/                      # Framework7 路由页面（扁平命名）
+│   │   ├── root.vue                # 根 Page / routable tabs
 │   │   ├── index.vue               # /          首页（Tab）
 │   │   ├── nodes.vue               # /nodes     节点（Tab）
 │   │   ├── library.vue             # /library   个人库 / 设置（Tab）
 │   │   ├── t.[id].vue              # /t/:id     帖子详情
 │   │   └── go.[name].vue           # /go/:name  节点帖子流
-│   ├── router/index.ts             # 路由实例与 RouteMeta 类型
+│   ├── router/index.ts             # Framework7 显式路由与导航配置
 │   ├── api/                        # 请求封装、类型、Query 定义（Phase 1 起）
 │   ├── stores/                     # 全局状态（按需）
 │   ├── composables/                # 项目特有 hooks（优先 @vueuse/core）
@@ -41,19 +42,19 @@ v2ex_h5/
 │   ├── App.vue                     # 外壳：页面区 + 悬浮层
 │   └── main.ts
 ├── index.html                      # PWA meta + 首帧主题/字号脚本
-├── vite.config.ts                  # VueRouter()（早于 Vue()）+ Tailwind + PWA + app-config
+├── vite.config.ts                  # Vue + Tailwind + PWA + app-config
 ├── wrangler.jsonc                  # Cloudflare Static Assets 纯静态部署
 └── .release-it.json                # 发版配置
 ```
 
 ## 3. 导航与页面
 
-- **History 是唯一导航依据**：URL、前进 / 后退、深链、刷新恢复全部由 Vue Router 负责；页面缓存只是 History 的派生状态，不另维护一套栈。
-- **页面缓存**：`<KeepAlive :max="6">` 缓存最近页面；每页一个独立滚动容器，离开时记录 `scrollTop`，返回时恢复。
-- **页面元信息**：每页用 `definePage({ meta })` 声明 `title`、`tab`、`showTabbar`、`stack`。
-- **返回**：顶栏提供返回按钮；无历史时回到所属 Tab。
-- **右滑返回（后置，可选）**：Safari 浏览器态直接使用系统手势，不播自定义转场；仅在 PWA 独立模式（`display-mode: standalone`）下考虑自研跟手返回，届时再评估是否引入成熟库。
-- **壳层**：顶栏、Tabbar、更新提示、Sheet、图片灯箱都挂在 `App.vue` 壳层，不放进页面容器。
+- **导航唯一归属**：Framework7 View / Router 统一负责 URL、浏览器历史、页面栈、深链、前进 / 后退与转场；不再叠加 Vue Router 或 KeepAlive。
+- **页面与滚动**：使用 Framework7 Page 与原生 `.page-content`；页面保留、返回与滚动由 Framework7 管理，项目只保留展示快照需要的活动 / 触摸 / 转场状态适配。
+- **路由配置**：`src/router/` 显式声明首页、节点、个人库、帖子详情与节点流；页面文件保持扁平命名。主 View 内的根 Page 承载三个官方 routable tabs，保留 Tab 内容；Tab 切换替换当前历史项，详情使用正常 push / pop。
+- **返回**：有上一级时使用 Framework7 返回；直接打开详情时提供回所属 Tab 的路径。
+- **右滑返回**：PWA 独立模式使用 Framework7 官方跟手返回；Safari 浏览器态使用系统手势，避免叠加自定义手势与历史转场。
+- **壳层与 UI**：导航栏、Tabbar、分段选择和基础按钮使用 Framework7 Vue；主题变量消费项目 Token，保留玻璃降级。固定浮层留在不带 transform 的壳层，页面内控件使用 Framework7 布局或 sticky。
 
 ## 4. 数据与存储
 
@@ -104,7 +105,8 @@ v2ex_h5/
   - [x] 移除 `worker/index.ts`、`tsconfig.worker.json` 与 Vite 开发代理，`wrangler.jsonc` 改为纯静态 Assets 配置
   - [x] 默认站点前缀改为 `https://www.v2ex.com`（统一拼 `/api/...`，兼容末尾 `/` 与 `/api`），`app-config.json` 删除 `defaultCdnBase`
   - [x] `release.yml` 增加 `npx wrangler deploy --dry-run`
-- [x] **Phase 1 阅读 MVP**：TanStack Query + 匿名快照持久化、DOMPurify；首页热门 / 最新 → 详情 → 回复；KeepAlive + 滚动恢复 + 返回按钮；展示快照刷新。
+- [x] **Phase 1 阅读 MVP**：TanStack Query + 匿名快照持久化、DOMPurify；首页热门 / 最新 → 详情 → 回复；Framework7 页面管理 + 返回按钮；展示快照刷新。
+- [x] **导航壳层迁移**：Framework7 Vue 统一导航与基础 UI，移除 Vue Router、KeepAlive 与 Konsta。
 - [ ] **Phase 2 节点与个人库**：节点广场与搜索、固定节点、收藏 / 历史 / 已读。
-- [ ] **Phase 3 体验增强（按真机体感决定）**：下拉刷新、图片灯箱、`@某人` 对话 Sheet、长回复虚拟列表、横滑切 Tab、PWA 独立模式跟手返回。
+- [ ] **Phase 3 体验增强（按真机体感决定）**：下拉刷新、图片灯箱、`@某人` 对话 Sheet、长回复虚拟列表、横滑切 Tab。
 - [ ] **Phase 4 可选**：v2 Token（节点翻页、通知）。

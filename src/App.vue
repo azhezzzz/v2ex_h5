@@ -1,16 +1,45 @@
 <script setup lang="ts">
-import { kApp } from 'konsta/vue'
+import { f7, f7App, f7View, f7Navbar, f7Link, f7Button } from 'framework7-vue'
 import { ChevronLeft } from 'lucide-vue-next'
-import { watchEffect } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, watchEffect, onBeforeUnmount } from 'vue'
+import type { View } from 'framework7/types'
+import { useMediaQuery } from '@vueuse/core'
 import FloatingTabbar from './components/nav/FloatingTabbar.vue'
+import { currentPath, goBack, routes, updateRoute } from './router'
 import { readingScales, usePreferences } from './composables/usePreferences'
 import { usePwa } from './composables/usePwa'
 
-const route = useRoute()
-const router = useRouter()
 const { effectiveTheme, readingScale } = usePreferences()
 const { needRefresh, remoteVersion, hasNewVersion, checkingUpdate, applyUpdate } = usePwa()
+const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+const standalone = useMediaQuery('(display-mode: standalone)')
+const isStandalone = () => standalone.value || Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
+const detail = computed(() => /^\/(t|go)\//.test(currentPath.value))
+const title = computed(() => detail.value ? '返回' : currentPath.value === '/nodes' ? '节点' : currentPath.value === '/library' ? '个人库' : 'V2EX')
+const parameters = {
+  name: 'V2EX H5', theme: 'ios' as const, routes,
+  darkMode: effectiveTheme.value === 'dark',
+  clicks: { externalLinks: '.external, a[target="_blank"]' },
+  view: {
+    browserHistory: true, browserHistorySeparator: '', browserHistoryRoot: window.location.origin,
+    browserHistoryInitialMatch: true, browserHistoryStoreHistory: false,
+    browserHistoryAnimate: false, browserHistoryAnimateOnLoad: false,
+    unloadTabContent: false, iosDynamicNavbar: false,
+    iosSwipeBack: isStandalone(), mdSwipeBack: false,
+    animate: !reducedMotion.value,
+  },
+}
+let mainView: View.View | undefined
+function onViewInit(view: View.View) {
+  mainView = view
+  view.router.on('routeChange', updateRoute)
+  view.router.on('routeChanged', updateRoute)
+  updateRoute(view.router.currentRoute)
+}
+onBeforeUnmount(() => {
+  mainView?.router.off('routeChange', updateRoute)
+  mainView?.router.off('routeChanged', updateRoute)
+})
 
 watchEffect(() => {
   const root = document.documentElement
@@ -21,38 +50,36 @@ watchEffect(() => {
   document.querySelector('meta[name="theme-color"]')?.setAttribute(
     'content', getComputedStyle(root).getPropertyValue('--color-canvas').trim(),
   )
+  if (f7?.initialized) f7.setDarkMode(effectiveTheme.value === 'dark')
 })
-
-function goBack() {
-  if (window.history.state?.back) router.back()
-  else void router.replace(route.meta.tab)
-}
+watchEffect(() => {
+  const swipeBack = isStandalone()
+  const animate = !reducedMotion.value
+  if (!f7?.views?.main) return
+  f7.views.main.params.iosSwipeBack = swipeBack
+  f7.views.main.params.animate = animate
+})
 </script>
 
 <template>
-  <k-app theme="ios" :dark="effectiveTheme === 'dark'" class="app-shell">
+  <f7-app v-bind="parameters">
+    <f7-view main class="main-view" :url="currentPath" @view:init="onViewInit" />
     <header class="floating-chrome floating-header">
-      <button v-if="route.meta.stack === 'detail'" class="glass header-pill" type="button" @click="goBack">
-        <ChevronLeft class="shell-icon" aria-hidden="true" />
-        {{ route.meta.title }}
-      </button>
-      <div v-else class="glass header-pill">{{ route.meta.title }}</div>
+      <f7-navbar class="shell-navbar">
+        <f7-link v-if="detail" class="glass header-pill" :href="currentPath.startsWith('/go/') ? '/nodes' : '/'"
+          :prevent-router="true" @click="goBack">
+          <ChevronLeft class="shell-icon" aria-hidden="true" />{{ title }}
+        </f7-link>
+        <div v-else class="glass header-pill">{{ title }}</div>
+      </f7-navbar>
     </header>
-
     <div id="page-notices" class="floating-chrome page-notices" />
-    <RouterView v-slot="{ Component, route: pageRoute }">
-      <KeepAlive :max="6">
-        <component :is="Component" :key="pageRoute.path" />
-      </KeepAlive>
-    </RouterView>
-
-
-    <FloatingTabbar v-if="route.meta.showTabbar" />
+    <FloatingTabbar v-if="!detail" />
     <aside v-if="hasNewVersion" class="floating-chrome pwa-update" aria-live="polite">
-      <button class="glass control" type="button" @click="applyUpdate()">
+      <f7-button type="button" class="glass control" @click="applyUpdate()">
         <template v-if="needRefresh">有新版本{{ remoteVersion ? ' v' + remoteVersion : '' }} · 点击更新</template>
         <template v-else>发现新版本 v{{ remoteVersion }} · {{ checkingUpdate ? '准备中…' : '点此刷新' }}</template>
-      </button>
+      </f7-button>
     </aside>
-  </k-app>
+  </f7-app>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { f7Button } from 'framework7-vue'
 import { computed, useTemplateRef } from 'vue'
-import { useRoute } from 'vue-router'
 import { useNodeQuery, useNodeTopicsQuery } from '../api/queries'
 import PageScaffold from '../components/nav/PageScaffold.vue'
 import TopicRow from '../components/topic/TopicRow.vue'
@@ -11,8 +11,7 @@ import CacheStatus from '../components/topic/CacheStatus.vue'
 import { useDisplaySnapshot } from '../composables/useDisplaySnapshot'
 import { usePreferences } from '../composables/usePreferences'
 
-definePage({ meta: { title: '返回', tab: '/nodes', showTabbar: false, stack: 'detail' } })
-const name = useRoute('/go.[name]').params.name
+const { name } = defineProps<{ name: string }>()
 const nodeQuery = useNodeQuery(name)
 const listQuery = useNodeTopicsQuery(name)
 const { data: node, error: nodeError } = nodeQuery
@@ -30,7 +29,7 @@ function showNewContent() { applyPending(); scaffold.value?.scrollToTop() }
     <section v-if="node" class="surface-card grid gap-3">
       <div class="list-toolbar">
         <h1 class="text-xl font-semibold">{{ node.title }}</h1>
-        <button class="control text-sm" type="button" :disabled="isFetching || nodeQuery.isFetching.value" @click="refresh">{{ isFetching ? '刷新中…' : '刷新' }}</button>
+        <f7-button class="control text-sm" type="button" :disabled="isFetching || nodeQuery.isFetching.value" @click="refresh">{{ isFetching ? '刷新中…' : '刷新' }}</f7-button>
       </div>
       <SanitizedHtml v-if="node.header" :html="node.header" />
       <p class="text-xs text-ink-secondary">{{ node.name }}<template v-if="node.topics !== undefined"> · {{ node.topics }} 个主题</template></p>
@@ -39,7 +38,7 @@ function showNewContent() { applyPending(); scaffold.value?.scrollToTop() }
     <LoadingRows v-else-if="nodeQuery.isPending.value" :count="1" />
     <QueryError v-if="nodeError" :error="nodeError" :pending="nodeQuery.isFetching.value" @retry="nodeQuery.refetch()" />
     <Teleport v-if="pending && scroll.active" to="#page-notices">
-      <button class="glass control text-sm" type="button" @click="showNewContent">有新内容 · 点此刷新</button>
+      <f7-button class="glass control text-sm" type="button" @click="showNewContent">有新内容 · 点此刷新</f7-button>
     </Teleport>
     <CacheStatus v-if="displayed" :updated-at="dataUpdatedAt" :failed="isError" />
     <LoadingRows v-if="isPending && !displayed" />
