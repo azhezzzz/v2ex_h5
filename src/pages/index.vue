@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
-import { f7Segmented, f7Button } from 'framework7-vue'
+import { kSegmented, kSegmentedButton } from 'konsta/vue'
 import { useTopicListQuery } from '../api/queries'
 import PageScaffold from '../components/nav/PageScaffold.vue'
 import TopicRow from '../components/topic/TopicRow.vue'
@@ -10,6 +10,7 @@ import CacheStatus from '../components/topic/CacheStatus.vue'
 import { useDisplaySnapshot } from '../composables/useDisplaySnapshot'
 import { usePreferences } from '../composables/usePreferences'
 
+definePage({ meta: { title: 'V2EX', tab: '/', showTabbar: true, stack: 'root' } })
 const mode = ref<'hot' | 'latest'>('hot')
 const { resolvedApiBase } = usePreferences()
 const query = useTopicListQuery(mode)
@@ -21,17 +22,18 @@ function showNewContent() { applyPending(); scaffold.value?.scrollToTop() }
 </script>
 
 <template>
-  <PageScaffold tab-content ref="scaffold" @state="scroll = $event">
+  <PageScaffold ref="scaffold" @state="scroll = $event">
     <div class="list-toolbar">
-      <f7-segmented round class="feed-segmented" role="group" aria-label="帖子排序">
-        <f7-button v-for="option in (['hot', 'latest'] as const)" :key="option" class="control" type="button"
+      <k-segmented rounded class="feed-segmented" role="group" aria-label="帖子排序">
+        <k-segmented-button v-for="option in (['hot', 'latest'] as const)" :key="option" class="control" type="button"
           :active="mode === option" :aria-pressed="mode === option"
-          @click="mode = option; scaffold?.scrollToTop()">{{ option === 'hot' ? '热门' : '最新' }}</f7-button>
-      </f7-segmented>
-      <f7-button class="control text-sm" type="button" :disabled="isFetching" @click="query.refetch()">{{ isFetching ? '刷新中…' : '刷新' }}</f7-button>
+          :colors="{ textIos: 'text-ink-secondary', fillTextIos: 'text-ink', fillBgIos: 'bg-surface', clearBgIos: 'bg-transparent' }"
+          @click="mode = option; scaffold?.scrollToTop()">{{ option === 'hot' ? '热门' : '最新' }}</k-segmented-button>
+      </k-segmented>
+      <button class="control text-sm" type="button" :disabled="isFetching" @click="query.refetch()">{{ isFetching ? '刷新中…' : '刷新' }}</button>
     </div>
     <Teleport v-if="pending && scroll.active" to="#page-notices">
-      <f7-button class="glass control text-sm" type="button" @click="showNewContent">有新内容 · 点此刷新</f7-button>
+      <button class="glass control text-sm" type="button" @click="showNewContent">有新内容 · 点此刷新</button>
     </Teleport>
     <CacheStatus v-if="displayed" :updated-at="dataUpdatedAt" :failed="isError" />
     <LoadingRows v-if="isPending && !displayed" />

@@ -4,18 +4,19 @@
 
 ## 1. 技术栈与依赖
 
-- **核心**：Vue 3.5（`<script setup lang="ts">`）、TypeScript strict、Vite 8、Tailwind CSS v4、`framework7` + `framework7-vue`、`@vueuse/core`、`lucide-vue-next`、`vite-plugin-pwa`。
-- **随阶段引入**：`@tanstack/vue-query` + 官方持久化插件、`idb-keyval`、`dompurify`（Phase 1）；体验增强优先复用 Framework7 现成组件，其他库仅在确有缺口时引入。
+- **核心**：Vue 3.5（`<script setup lang="ts">`）、TypeScript strict、Vite 8、Tailwind CSS v4、`vue-router` v5（内置 `vue-router/vite` 文件路由）、`@vueuse/core`、`konsta` v5、`lucide-vue-next`、`vite-plugin-pwa`。
+- **随阶段引入**：`@tanstack/vue-query` + 官方持久化插件、`idb-keyval`、`dompurify`（Phase 1）；`virtua`、`photoswipe`、`reka-ui`、`embla-carousel-vue` 仅在 Phase 3 确有需要时引入。
 - **原则**：
   - **保持简单清晰，优先使用成熟现成库**：常见与核心能力（UI 组件、数据请求与持久化、本地存储、路由、HTML 清洗、虚拟列表、灯箱、抽屉、工具 hooks 等）直接采用主流成熟库，不重复造轮子；自研代码只保留极薄业务胶水层。
   - 没有用到的依赖不提前安装，随阶段按需引入。
-  - 导航、页面生命周期、转场、PWA 跟手返回与基础 UI 统一使用 Framework7 Vue；不并行使用 Vue Router、KeepAlive 或 Konsta 管理同一页面，固定浮层统一约束 `max-width: var(--vw-max)` 并配合 `glass.css` 做降级。
+  - 悬浮壳层与 iOS 基础组件优先复用 Konsta UI v5（不引入 Framework7、Ionic 等接管路由的重框架），固定浮层统一约束 `max-width: var(--vw-max)` 并配合 `glass.css` 做降级。
 - **包管理**：只用 `npm`，提交 `package-lock.json`。
 
 ## 2. 目录与命名
 
 - 组件 `PascalCase.vue`，按职责分 `components/nav`、`components/topic`、`components/overlay`。
-- 页面放在 `src/pages/`，保持扁平命名（`t.[id].vue`、`go.[name].vue`）；路由在 `src/router/` 显式配置，由 Framework7 加载 Vue 页面。
+- 页面放在 `src/pages/`，使用扁平点语法（`t.[id].vue`、`go.[name].vue`）；**禁止目录嵌套布局 `<RouterView>`**；每页用 `definePage({ meta })` 声明元信息。
+- `vite.config.ts` 中 `VueRouter()` 必须位于 `Vue()` 之前。
 - composable 以 `use` 开头（`camelCase.ts`）；类型集中在 `src/api/types.ts` 或模块同级 `types.ts`。
 
 ## 3. 单位与样式
@@ -43,9 +44,9 @@
 ## 5. iOS Safari / PWA
 
 - 带 `transform` 的页面容器内**禁止 `position: fixed`**；悬浮控件挂在 `App.vue` 壳层，或在页面内用 `sticky`。
-- **禁止用 JS 模拟滚动**；每页使用独立原生滚动容器（`overflow-y: auto; overscroll-behavior-y: contain`），壳层高度用 `100dvh`（`100vh` 兜底），页面滚动交给 Framework7 的原生 `.page-content` 容器。
+- **禁止用 JS 模拟滚动**；每页使用独立原生滚动容器（`overflow-y: auto; overscroll-behavior-y: contain`），高度用 `100dvh`（`100vh` 兜底）。
 - **禁止全局 `touch-action: none`**；只有在确认接管手势且事件 `cancelable` 时才阻止默认滚动。
-- Safari 浏览器态禁用 Framework7 自定义右滑返回，浏览器历史返回不播放叠加转场；PWA 独立模式使用 Framework7 官方跟手返回，不自研手势。
+- Safari 浏览器态不做自定义右滑返回，也不在 `popstate` 时播放转场动画（避免与系统手势叠加）。
 - 自研手势的优先级（从高到低）：图片灯箱 > Sheet 下拉关闭 > 右滑返回 > 横滑切 Tab > 垂直滚动 / 下拉刷新。
 - 下拉刷新只在「落指时已在顶部且滚动静止」的单指下拉时触发，并保留显式刷新按钮。
 - 遵守 `prefers-reduced-motion: reduce`。

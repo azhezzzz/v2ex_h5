@@ -42,28 +42,23 @@
 .floating-tabbar { bottom: calc(env(safe-area-inset-bottom) + var(--chrome-offset)); }
 
 .floating-tabbar .shell-tabbar {
-  position: relative;
-  height: var(--tabbar-height);
   padding: 0;
-  border-radius: var(--radius-pill);
+  background: transparent;
 }
-.shell-tabbar::before, .shell-tabbar::after, .shell-navbar .navbar-bg { display: none; }
-.shell-tabbar .toolbar-inner { gap: var(--control-gap); padding: var(--radius-xs); }
+
+.shell-tabbar .shell-tabbar-inner {
+  width: 100%;
+  height: var(--tabbar-height);
+  gap: var(--control-gap);
+  padding: var(--radius-xs);
+}
+
 .shell-tabbar .shell-tabbar-link {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--radius-xs);
   flex: 1;
   min-width: var(--tap-min);
   min-height: var(--tap-min);
   border-radius: var(--radius-pill);
 }
-.shell-tabbar .tabbar-label { line-height: 1; }
-.shell-navbar.navbar { position: relative; width: auto; height: auto; background: transparent; }
-.shell-navbar .navbar-inner { position: relative; padding: 0; height: auto; }
-.shell-navbar .navbar-inner::before, .shell-navbar .navbar-inner::after { display: none; }
-.shell-navbar .header-pill { color: var(--color-ink); font-size: var(--text-base); }
 
 .shell-tabbar-link[aria-current="page"] { background: var(--glass-bg-active); }
 

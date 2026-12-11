@@ -1,6 +1,5 @@
 @import "tailwindcss";
-@import "framework7/css";
-@import "framework7/components/tabs/css";
+@import "konsta/vue/theme.css";
 
 @import "./tokens.css";
 @import "./glass.css";
@@ -82,13 +81,13 @@ body {
   outline-offset: 2px;
 }
 
-#framework7-root {
+.app-shell.k-app {
   min-height: 0;
   height: 100vh;
   height: 100dvh;
 }
 
-.page-scroll.page-content {
+.page-scroll {
   height: 100%;
   overflow-y: auto;
   overscroll-behavior-y: contain;
@@ -98,8 +97,8 @@ body {
     max(var(--shell-gutter), env(safe-area-inset-left));
 }
 
-.page-scroll.page-content.no-tabbar { padding-bottom: max(var(--shell-gutter), env(safe-area-inset-bottom)); }
-.page-body { display: grid; gap: var(--shell-gutter); }
+.page-scroll.no-tabbar { padding-bottom: max(var(--shell-gutter), env(safe-area-inset-bottom)); }
+.page-content { display: grid; gap: var(--shell-gutter); }
 .surface-card { min-width: 0; padding: var(--shell-gutter); border-radius: var(--radius-lg); background: var(--color-surface); }
 .topic-list { display: grid; gap: var(--control-gap); }
 .avatar { width: var(--tap-min); height: var(--tap-min); border-radius: var(--radius-sm); object-fit: cover; background: var(--color-surface-subtle); flex-shrink: 0; }
@@ -170,30 +169,3 @@ body {
     scroll-behavior: auto !important;
   }
 }
-
-/* Framework7 owns page geometry; application tokens own its appearance. */
-:root {
-  --f7-font-family: var(--font-sans);
-  --f7-font-size: var(--text-base);
-  --f7-theme-color: var(--color-accent);
-  --f7-text-color: var(--color-ink);
-  --f7-page-bg-color: var(--color-canvas);
-  --f7-bars-bg-color: transparent;
-  --f7-bars-text-color: var(--color-ink);
-  --f7-bars-link-color: var(--color-ink);
-  --f7-button-text-color: var(--color-ink);
-  --f7-button-font-size: var(--text-sm);
-  --f7-button-height: var(--tap-min);
-  --f7-button-border-radius: var(--radius-pill);
-  --f7-tabbar-link-active-color: var(--color-ink);
-  --f7-tabbar-link-inactive-color: var(--color-ink-secondary);
-  --f7-tabbar-label-font-size: var(--text-2xs);
-  --f7-page-ios-transition-duration: var(--dur-nav);
-}
-#app, .main-view, .root-tabs, .root-tab, .page-scaffold { height: 100%; }
-#framework7-root { width: 100%; position: relative; overflow: hidden; }
-.main-view { width: 100%; z-index: var(--z-base); }
-.page { background: var(--color-canvas); }
-a { color: inherit; }
-.prose a { color: var(--color-accent); }
-.button.control { height: auto; text-transform: none; letter-spacing: normal; font-weight: inherit; }

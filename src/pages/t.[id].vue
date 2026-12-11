@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { f7Button } from 'framework7-vue'
-import { f7Link } from 'framework7-vue'
+import { useRoute } from 'vue-router'
 import { useTopicDetailQuery, useTopicRepliesQuery } from '../api/queries'
 import PageScaffold from '../components/nav/PageScaffold.vue'
 import SanitizedHtml from '../components/topic/SanitizedHtml.vue'
@@ -11,7 +10,9 @@ import CacheStatus from '../components/topic/CacheStatus.vue'
 import { safeImageUrl } from '../utils/sanitize'
 import { relativeTime } from '../utils/time'
 
-const { id } = defineProps<{ id: string }>()
+definePage({ meta: { title: '返回', tab: '/', showTabbar: false, stack: 'detail' } })
+// Each cached route instance owns its original parameter; useRoute itself is global and reactive.
+const id = useRoute('/t.[id]').params.id
 const topicQuery = useTopicDetailQuery(id)
 const replyQuery = useTopicRepliesQuery(id)
 const { data: topic, isFetching, isPending, isPlaceholderData, error } = topicQuery
@@ -25,8 +26,8 @@ function refresh() { void topicQuery.refetch(); void replyQuery.refetch() }
     <QueryError v-if="error" :error="error" :pending="isFetching" @retry="topicQuery.refetch()" />
     <article v-if="topic" class="surface-card grid gap-4">
       <div class="flex items-center justify-between gap-2">
-        <f7-link :href="`/go/${encodeURIComponent(topic.node.name)}`" class="node-link">{{ topic.node.title }}</f7-link>
-        <f7-button class="control text-sm" type="button" :disabled="isFetching || repliesFetching" @click="refresh">{{ isFetching || repliesFetching ? '刷新中…' : '刷新' }}</f7-button>
+        <RouterLink :to="`/go/${encodeURIComponent(topic.node.name)}`" class="node-link">{{ topic.node.title }}</RouterLink>
+        <button class="control text-sm" type="button" :disabled="isFetching || repliesFetching" @click="refresh">{{ isFetching || repliesFetching ? '刷新中…' : '刷新' }}</button>
       </div>
       <h1 class="text-xl font-semibold leading-tight break-words">{{ topic.title }}</h1>
       <div class="flex items-center gap-2">
