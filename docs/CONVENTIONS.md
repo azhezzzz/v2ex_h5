@@ -10,8 +10,8 @@
 - **优先复用成熟好库，最小化自研维护面**：
   - 必选核心：`Vue 3.5+` (`<script setup lang="ts">`) + `TypeScript (strict)` + `Vite 8` + `Tailwind CSS v4` + **`vue-router` v5（内置 `vue-router/vite` 文件路由）** + **`@vueuse/core`** + **`konsta` v5（iOS 26 玻璃组件）** + **`@tanstack/vue-query` + `@tanstack/query-persist-client-core` + `@tanstack/query-async-storage-persister`** + `idb-keyval` + `dompurify` + `lucide-vue-next` + `vite-plugin-pwa` v2。
   - 阶段性按需引入：`reka-ui`（Phase 3 可手势拖拽关闭的 `@某人` 对话 `Drawer`）、`virtua`（详情页长回复阶段）、`photoswipe`（图片灯箱阶段）、`embla-carousel-vue`（确定横滑 Tab 时）、`motion-v`（需要弹簧物理动效时）。
-  - 自研代码收敛在薄层胶水与必须掌控的核心体验：`PageStack`（Keep-Alive + 跟手右滑返回）、阻尼下拉刷新、不打扰刷新调度器、CF Pages 代理与本地个人库封装。
-- **包管理器与发版**：统一使用 **`npm`**（提交 `package-lock.json`，不混用 `pnpm` / `yarn`）；版本发布统一走 **`release-it`（`npm run release`）** 推送 `v*` tag 触发 GitHub Actions 部署至 Cloudflare Pages。
+  - 自研代码收敛在薄层胶水与必须掌控的核心体验：`PageStack`（Keep-Alive + 跟手右滑返回）、阻尼下拉刷新、不打扰刷新调度器、`worker/index.ts` 边缘反代与本地个人库封装。
+- **包管理器与发版**：统一使用 **`npm`**（提交 `package-lock.json`，不混用 `pnpm` / `yarn`）；版本发布统一走 **`release-it`（`npm run release`）** 推送 `v*` tag，经 GitHub Actions 校验后同步 `release` 分支触发 Cloudflare Workers 自动部署。
 - **验证红线**：每次代码提交前必须通过 `npm run typecheck` 与 `npm run build`；关键手势与 60/120fps 流畅度必须以 **iOS 真机 Safari / PWA 实测** 为验收标准，不能仅凭 CSS 写法主观认定流畅。
 
 ---
@@ -104,8 +104,8 @@
 
 ## 7. Git 与发版规范
 
-- 主分支：`main`（平时 push 不触发线上部署）
-- 线上发布：统一执行 `npm run release`（`release-it` 自动改版本号、打 `vX.Y.Z` tag 并推送），由 GitHub Actions 自动部署至 Cloudflare Pages 项目 `v2ex-h5`
+- 主分支：`main`（CF 生产分支切至 `release` 后，平时 push `main` 不触发线上部署）
+- 线上发布：统一执行 `npm run release`（`release-it` 自动改版本号、打 `vX.Y.Z` tag 并推送），由 GitHub Actions 校验通过后推送 `release` 分支，触发 Cloudflare Workers (`v2ex-h5`) 自动构建部署
 - 提交信息遵循 **Conventional Commits**：
   - `feat:` 新功能（如 `feat(nav): add keep-alive page stack`）
   - `fix:` 修复问题

@@ -18,7 +18,8 @@
          │                  ▼
 ┌────────┴─────────────────────────────────────────────────┐
 │              Proxy Layer (Same-Origin)                   │
-│  Dev: Vite server.proxy  |  Prod: Cloudflare Pages Fn    │
+│  Dev: Vite server.proxy  |  Prod: Cloudflare Worker      │
+│  - Workers + Static Assets (run_worker_first: ["/api/*"])│
 │  - GET-only + Fixed Upstream + Path & Query Whitelist    │
 │  - Cache API verified hit + 200-only + 429 backoff       │
 │  - X-V2EX-Token -> Bearer (private, no-store, no logs)   │
@@ -35,15 +36,15 @@
 v2ex_h5/
 ├── .github/
 │   └── workflows/
-│       └── release.yml            # 监听 v* tag -> 构建 -> CF Pages (v2ex-h5) 发布 + GitHub Release
+│       └── release.yml            # 监听 v* tag -> 构建校验 -> 同步 release 分支触发 CF + GitHub Release
 ├── docs/                          # 强制开发约束、Token 与架构文档
 │   ├── ARCHITECTURE.md
 │   ├── CONVENTIONS.md
 │   └── DESIGN_TOKENS.md
-├── functions/                     # Cloudflare Pages Functions（自动映射 /api/*）
-│   └── api/v2ex/[[path]].ts       # 生产期同源边缘代理
+├── worker/                        # Cloudflare Worker（与 Static Assets 一体部署）
+│   └── index.ts                   # 生产期同源边缘反代（拦截 /api/v2ex/*）
 ├── public/
-│   ├── _headers                   # Cloudflare Pages 静态资源与 SW 缓存头
+│   ├── _headers                   # 静态资源与 SW 缓存头（Worker Static Assets 原生支持）
 │   └── icons/                     # PWA 图标（192 / 512 / maskable / apple-touch-icon）
 ├── src/
 │   ├── styles/                    # tokens.css / base.css / glass.css / prose.css
@@ -64,7 +65,7 @@ v2ex_h5/
 ├── index.html                     # PWA Meta + 防闪烁初始化脚本
 ├── .release-it.json               # release-it 发版配置（改版本号 + commit + v* tag + push）
 ├── vite.config.ts                 # VueRouter()（必须早于 Vue()）+ Tailwind v4 + PWA + Dev Proxy
-└── wrangler.jsonc                 # Cloudflare Pages (v2ex-h5) 本地联调与部署配置
+└── wrangler.jsonc                 # Cloudflare Workers + Static Assets (v2ex-h5) 部署配置
 ```
 
 ---
@@ -122,9 +123,11 @@ v2ex_h5/
 
 ---
 
-## 4. Cloudflare Pages Functions 边缘代理策略
+## 4. Cloudflare Workers + Static Assets 边缘代理策略
 
-`functions/api/v2ex/[[path]].ts` 负责同源转发与保护出口 IP 配额：
+采用 Cloudflare 新一代 **Workers + Static Assets** 一体部署：
+- `wrangler.jsonc` 配置 `main: "./worker/index.ts"`，以及 `assets: { directory: "./dist", binding: "ASSETS", not_found_handling: "single-page-application", run_worker_first: ["/api/*"] }`。
+- 静态文件（HTML / JS / CSS / Icons）直接由边缘静态层返回（不消耗 Worker 调用次数），SPA 深链自动回落 `index.html`；仅 `/api/*` 优先进入 `worker/index.ts` 执行同源反代与配额保护。
 
 ### 4.1 严格安全校验
 - 仅放行 `GET`（以及必要预检 `OPTIONS`），固定上游域名 `https://www.v2ex.com/api`。
@@ -152,7 +155,7 @@ v2ex_h5/
 >    - **客户端 Query 层**：鉴权 Query Key 仅使用**会话隔离标识**（严禁放入原始 Token），永不写入 IndexedDB 持久化；修改或移除 Token 时立即清空对应 Query 缓存。
 
 ### 4.3 设置页自定义 API Base / CDN Base / 图片代理
-- **`apiBase`**（默认 `/api/v2ex`，走本站同源 Pages Functions）：支持用户填入自己的 CORS 反向代理前缀（如自建 CF Worker / Nginx）；前端直接请求该地址，**本站 `/api/v2ex/*` 绝不接受任意目标域名、绝不做开放代理**。
+- **`apiBase`**（默认 `/api/v2ex`，走本站同源 Worker 反代）：支持用户填入自己的 CORS 反向代理前缀（如自建 CF Worker / Nginx）；前端直接请求该地址，**本站 `/api/v2ex/*` 绝不接受任意目标域名、绝不做开放代理**。
 - **`cdnBase`**（默认 `https://cdn.v2ex.com`）：仅重写 `cdn.v2ex.com` 域名的头像与 V2EX 官方图片前缀。
 - **`imageProxyTemplate`**（默认空，直连 + `no-referrer`）：可选高级项，支持类似 `https://my-img.example.com/?url={url}` 的模板，用于解决第三方外链图床加载慢或防盗链。
 - **交互与安全约束**：
@@ -176,23 +179,22 @@ v2ex_h5/
 
 ---
 
-## 6. 发布与 CI/CD 流水线（`release-it` + GitHub Actions → CF Pages）
+## 6. 发布与 CI/CD 流水线（`release-it` + GitHub Actions → CF Workers）
 
-- **部署形态**：Cloudflare Pages + Pages Functions 一体部署，项目名默认 **`v2ex-h5`**（`dist/` 与 `functions/` 随同一次部署上线）。
-- **严格 Tag 触发**：平时 push `main` **不触发**线上部署；仅当本地执行 `npm run release`（由 `release-it` 完成 `npm.publish: false` 升级版本号 → 生成 release commit → 打 `vX.Y.Z` tag → `git push --follow-tags`）推送 `v*` tag 后，自动触发 `.github/workflows/release.yml`：
-  1. `npm ci` → `npm run typecheck` → `npm run build`；
-  2. 首次部署时通过 `wrangler pages project create v2ex-h5 --production-branch=main` 确保项目存在（已存在则跳过）；
-  3. 使用 `cloudflare/wrangler-action` 部署 `dist/`（含根目录 `functions/`）到 Cloudflare Pages Production；
-  4. 自动创建对应版本的 GitHub Release。
-- **GitHub Repository Secrets（不落盘、不进代码）**：
-  - `CLOUDFLARE_ACCOUNT_ID`
-  - `CLOUDFLARE_API_TOKEN`（最小权限：`Account → Cloudflare Pages → Edit`）
+- **部署形态**：Cloudflare **Workers + Static Assets**（原生 Git 集成，项目名 **`v2ex-h5`**，`npm run build` + `npx wrangler deploy` 一体部署 `dist/` 与 `worker/index.ts`；在 CF 项目构建环境变量中配置 `NODE_VERSION=22`，关闭预览构建）。
+- **零 CF Token + 严格 Tag 触发**：
+  - 将 Cloudflare 项目的生产分支指向 **`release`**（前期首通可先在 `main` 验通首包，随后切至 `release`）；平时 push `main` **不触发**线上部署；
+  - 本地执行 `npm run release`（`release-it` 完成 `npm.publish: false` 升级版本号 → 生成 release commit → 打 `vX.Y.Z` tag → `git push --follow-tags`）；
+  - GitHub 收到 `v*` tag 后触发 `.github/workflows/release.yml`：
+    1. `npm ci` → `npm run typecheck` → `npm run build` 校验通过；
+    2. 使用 GitHub 内置 `GITHUB_TOKEN` 将该 tag 对应提交同步推送到 `release` 分支 → **Cloudflare 自动拉取构建并部署上线**（全程零 Cloudflare API Token 暴露在 GitHub Secrets 中，权限天然隔离在单仓库）；
+    3. 自动创建对应版本的 GitHub Release。
 
 ---
 
 ## 7. 分阶段推进计划
 
-- **Phase 0（基座搭建）**：Vue 3.5 / Vite 8 / Tailwind v4 / Vue Router 5（内置文件路由）/ `@vueuse/core` / Konsta UI v5 / TanStack Query + 官方 Persister / PWA 脚手架 + `tokens.css`（`--rem-base: 16`）/ `base.css` / `glass.css` + 日夜间主题与阅读字号切换 + Konsta 固定栏 `672px` 居中约束验证 + CF Pages Proxy + `release-it` 与 `.github/workflows/release.yml` + 底座验收页。
+- **Phase 0（基座搭建）**：Vue 3.5 / Vite 8 / Tailwind v4 / Vue Router 5（内置文件路由）/ `@vueuse/core` / Konsta UI v5 / TanStack Query + 官方 Persister / PWA 脚手架 + `tokens.css`（`--rem-base: 16`）/ `base.css` / `glass.css` + 日夜间主题与阅读字号切换 + Konsta 固定栏 `672px` 居中约束验证 + `worker/index.ts` 边缘反代与 `wrangler.jsonc` + `release-it` 与 `.github/workflows/release.yml` + 底座验收页。
 - **Phase 1（导航与玻璃壳层）**：Vue Router 5 + PageStack Keep-Alive 缓存与淘汰 + 跟手右滑返回 + 基于 Konsta UI v5 的外层悬浮胶囊 Tabbar 与顶部玻璃按钮。
 - **Phase 2（信息流与节点）**：首页热门/最新/自定义节点列表 + 展示快照解耦与刷新调度器 + 阻尼下拉刷新 + 节点搜索与固定（按需引入 Embla）。
 - **Phase 3（详情与长回复）**：列表 `placeholderData` 首屏秒开 + Virtua 长回复真机锚点验证 + OP 高亮 + 基于 `reka-ui` `Drawer` 的 `@某人` 实色主体/局部玻璃顶栏对话抽屉。
