@@ -1,8 +1,13 @@
+import { readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import Vue from '@vitejs/plugin-vue'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import VueRouter from 'vue-router/vite'
+
+const { version: appVersion } = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+) as { version: string }
 
 const health: Plugin = {
   name: 'dev-health',
@@ -24,6 +29,9 @@ const health: Plugin = {
 }
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion),
+  },
   plugins: [
     VueRouter({ dts: 'typed-router.d.ts', caseSensitive: false }),
     Vue(),

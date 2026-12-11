@@ -6,6 +6,8 @@ import { usePwa } from '../composables/usePwa'
 
 definePage({ meta: { title: 'V2EX', tab: '/', showTabbar: true, stack: 'root' } })
 
+const appVersion = __APP_VERSION__
+
 const { theme, readingScale } = usePreferences()
 const { installed, status } = usePwa()
 const { width, height } = useWindowSize()
@@ -70,6 +72,7 @@ async function check(endpoint: Endpoint) {
     <p class="reading">阅读字号预览。顶部和底部导航保持原有尺寸。</p>
 
     <dl class="grid gap-2 border-t border-border pt-4 text-sm">
+      <div class="flex justify-between gap-2"><dt>版本</dt><dd>v{{ appVersion }}</dd></div>
       <div class="flex justify-between gap-2"><dt>视口</dt><dd>{{ width }} × {{ height }} px</dd></div>
       <div class="flex justify-between gap-2"><dt>1rem</dt><dd>{{ rem }}</dd></div>
       <div class="flex justify-between gap-2"><dt>PWA</dt><dd>{{ installed ? '独立窗口' : '浏览器' }} · {{ status }}</dd></div>
