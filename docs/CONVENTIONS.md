@@ -106,10 +106,10 @@
 
 - 主分支：`main`（CF 生产分支切至 `release` 后，平时 push `main` 不触发线上部署）
 - 线上发布：统一执行 `npm run release`（`release-it` 自动改版本号、打 `vX.Y.Z` tag 并推送），由 GitHub Actions 校验通过后推送 `release` 分支，触发 Cloudflare Workers (`v2ex-h5`) 自动构建部署
-- 提交信息遵循 **Conventional Commits**：
-  - `feat:` 新功能（如 `feat(nav): add keep-alive page stack`）
-  - `fix:` 修复问题
-  - `style:` 样式或 Token 调整
-  - `docs:` 文档更新
-  - `chore:` 构建、依赖、部署配置
-  - `refactor:` 重构
+- 提交信息遵循 **Conventional Commits**，**描述统一使用中文**（保留标准英文类型前缀）：
+  - `feat:` 新功能（如 `feat(nav): 实现保活页面栈与跟手右滑返回`）
+  - `fix:` 修复问题（如 `fix(worker): 修复带 Token 请求缓存穿透问题`）
+  - `style:` 样式或 Token 调整（如 `style(glass): 调整悬浮底栏暗色描边`）
+  - `docs:` 文档更新（如 `docs: 约定提交信息统一使用中文`）
+  - `chore:` 构建、依赖、部署配置（如 `chore(release): 发布 v0.1.1`）
+  - `refactor:` 重构（如 `refactor(api): 抽取节点列表请求适配器`）

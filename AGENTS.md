@@ -17,7 +17,7 @@
 
 ## 核心红线速查（不可绕过）
 
-- **包管理器与发版**：只用 **`npm`**（维护 `package-lock.json`，禁止混用 `pnpm` / `yarn`）；线上发版统一走 `npm run release`（`release-it` 打 `v*` tag → GitHub Actions 校验后推送 `release` 分支触发 Cloudflare Workers 部署）。
+- **包管理器与发版**：只用 **`npm`**（维护 `package-lock.json`，禁止混用 `pnpm` / `yarn`）；线上发版统一走 `npm run release`（`release-it` 打 `v*` tag → GitHub Actions 校验后推送 `release` 分支触发 Cloudflare Workers 部署）；**Git 提交信息统一使用中文**（保留 Conventional Commits 英文类型前缀，如 `feat(nav): 实现保活页面栈`）。
 - **优先复用现成好库**：路由用 `vue-router` v5 内置 `vue-router/vite`（`src/pages/` 扁平点语法，禁止目录嵌套 `<RouterView>` 布局，`VueRouter()` 插件必须位于 `Vue()` 之前）；通用能力优先用 `@vueuse/core`；玻璃壳层优先复用 `konsta` v5；可拖拽抽屉按需用 `reka-ui`。
 - **样式与单位**：
   - 根字号采用纯 CSS 参数化 `rem`：`--design-width: 393`、`--rem-base: 16`、`--rem-max-px: 19.2`（`1.0x ~ 1.2x`）、`--app-max-width: 672`；严禁引入 `lib-flexible` 或 `postcss-pxtorem`。

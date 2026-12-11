@@ -1,7 +1,7 @@
 {
   "npm": { "publish": false },
   "git": {
-    "commitMessage": "chore(release): v${version}",
+    "commitMessage": "chore(release): 发布 v${version}",
     "tagName": "v${version}",
     "pushArgs": ["--follow-tags"]
   },
