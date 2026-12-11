@@ -39,9 +39,13 @@ function goBack() {
       <div v-else class="glass header-pill">{{ route.meta.title }}</div>
     </header>
 
-    <main :key="route.path" class="page-scroll">
-      <RouterView />
-    </main>
+    <div id="page-notices" class="floating-chrome page-notices" />
+    <RouterView v-slot="{ Component, route: pageRoute }">
+      <KeepAlive :max="6">
+        <component :is="Component" :key="pageRoute.path" />
+      </KeepAlive>
+    </RouterView>
+
 
     <FloatingTabbar v-if="route.meta.showTabbar" />
     <aside v-if="hasNewVersion" class="floating-chrome pwa-update" aria-live="polite">

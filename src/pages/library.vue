@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { buildV2exApiUrlWithBase, normalizeApiBase, usePreferences } from '../composables/usePreferences'
+import { buildV2exApiUrlWithBase, normalizeApiBase, readingScales, usePreferences } from '../composables/usePreferences'
 import { usePwa } from '../composables/usePwa'
+import PageScaffold from '../components/nav/PageScaffold.vue'
 
 definePage({ meta: { title: '个人库', tab: '/library', showTabbar: true, stack: 'root' } })
 
 const appVersion = __APP_VERSION__
 const { status, needRefresh, checkingUpdate, updateCheckMessage, checkForUpdate, applyUpdate } = usePwa()
-const { resolvedApiBase, isCustomApiBase, setApiBase, resetApiBase } = usePreferences()
+const { theme, readingScale, resolvedApiBase, isCustomApiBase, setApiBase, resetApiBase } = usePreferences()
+const themes = [
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+  { value: 'system', label: '跟随系统' },
+] as const
 const draft = ref(resolvedApiBase.value)
 const validationError = ref('')
 const message = ref('')
@@ -64,9 +70,29 @@ async function testConnection() {
 </script>
 
 <template>
+  <PageScaffold>
   <section class="grid gap-3 rounded-lg bg-surface p-5">
     <h1 class="text-xl font-semibold">个人库</h1>
     <p class="reading text-ink-secondary">收藏和浏览历史将在后续阶段开放。</p>
+
+    <section class="grid gap-3 border-t border-border pt-3" aria-labelledby="appearance-heading">
+      <h2 id="appearance-heading" class="section-title">外观与阅读</h2>
+      <fieldset class="grid gap-2">
+        <legend class="text-sm font-medium">外观主题</legend>
+        <div class="flex flex-wrap gap-2">
+          <button v-for="option in themes" :key="option.value" class="control" type="button"
+            :aria-pressed="theme === option.value" @click="theme = option.value">{{ option.label }}</button>
+        </div>
+      </fieldset>
+      <fieldset class="grid gap-2">
+        <legend class="text-sm font-medium">阅读字号</legend>
+        <div class="flex flex-wrap gap-2">
+          <button v-for="scale in readingScales" :key="scale" class="control" type="button"
+            :aria-pressed="readingScale === scale" @click="readingScale = scale">{{ scale }}</button>
+        </div>
+      </fieldset>
+      <p class="reading">阅读是一场安静的对话。在这里，找到适合自己的字号。</p>
+    </section>
 
     <section class="grid min-w-0 gap-3 border-t border-border pt-3" aria-labelledby="network-heading">
       <h2 id="network-heading" class="text-lg font-semibold">网络与 API 代理</h2>
@@ -107,4 +133,5 @@ async function testConnection() {
       <p class="text-sm text-ink-secondary" role="status">{{ updateCheckMessage }}</p>
     </div>
   </section>
+  </PageScaffold>
 </template>
