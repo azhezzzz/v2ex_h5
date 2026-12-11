@@ -1,0 +1,130 @@
+:root {
+  /* 1) 核心设计参数（无单位） */
+  --design-width: 393;       /* 移动端设计基准宽度 (iPhone 15/16) */
+  --rem-base: 16;            /* 基准根字号：393px 下 1rem = 16px（原生对齐 Tailwind v4 / Konsta） */
+  --rem-max-px: 19.2;        /* 根字号封顶（1.2x）：与容器宽度解耦，避免大屏阅读过度膨胀 */
+  --app-max-width: 672;      /* 页面最大宽度：与 Ray 站保持一致 (672px) */
+
+  /* 2) 自动推导变量 */
+  --rem-scale: calc(var(--rem-base) / var(--design-width));
+  --rem-min: calc(var(--rem-base) * 1px);
+  --rem-max: calc(var(--rem-max-px) * 1px);
+  --vw-max: calc(var(--app-max-width) * 1px);
+
+  /* 3) 正文阅读字号独立倍率：小 0.92 | 标准 1 | 大 1.08 | 特大 1.16 */
+  --reading-scale: 1;
+  --reading-max-width: 38.75rem; /* 393px 下约 620px */
+}
+
+/* 横屏仅限制容器宽度，不改变根字号（根字号已由 vmin 取短边保护） */
+@media (orientation: landscape) {
+  :root {
+    --vw-max: min(100vh, calc(var(--app-max-width) * 1px));
+  }
+}
+
+:root {
+  --color-shell-outer: #E5E5EA;
+  --color-canvas: #F2F2F7;
+  --color-surface: #FFFFFF;
+  --color-surface-elevated: #FFFFFF;
+  --color-surface-subtle: #EBEBF0;
+  --color-ink: #111113;
+  --color-ink-secondary: #52525B;
+  --color-ink-tertiary: #6E6E73;
+  --color-ink-read: #6B6B74;
+  --color-accent: #007AFF;
+  --color-accent-soft: rgba(0, 122, 255, 0.12);
+  --color-border: rgba(60, 60, 67, 0.12);
+  --color-border-strong: rgba(60, 60, 67, 0.22);
+  --color-focus-ring: rgba(0, 122, 255, 0.45);
+  --color-scrim: rgba(0, 0, 0, 0.28);
+  --color-danger: #FF3B30;
+  --color-success: #34C759;
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-active: rgba(255, 255, 255, 0.88);
+  --glass-fallback-bg: #F9F9FB;
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-specular: inset 0 1px 0.5px rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 8px 28px rgba(15, 23, 42, 0.10), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --glass-blur: blur(22px) saturate(185%);
+}
+
+:root[data-theme="dark"] {
+  --color-shell-outer: #0B0B0D;
+  --color-canvas: #000000;
+  --color-surface: #1C1C1E;
+  --color-surface-elevated: #2C2C2E;
+  --color-surface-subtle: #242426;
+  --color-ink: #F5F5F7;
+  --color-ink-secondary: #A1A1AA;
+  --color-ink-tertiary: #8E8E93;
+  --color-ink-read: #8E8E96;
+  --color-accent: #0A84FF;
+  --color-accent-soft: rgba(10, 132, 255, 0.20);
+  --color-border: rgba(255, 255, 255, 0.12);
+  --color-border-strong: rgba(255, 255, 255, 0.20);
+  --color-focus-ring: rgba(10, 132, 255, 0.55);
+  --color-scrim: rgba(0, 0, 0, 0.56);
+  --color-danger: #FF453A;
+  --color-success: #30D158;
+  --glass-bg: rgba(38, 38, 42, 0.72);
+  --glass-bg-active: rgba(255, 255, 255, 0.14);
+  --glass-fallback-bg: #242428;
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-specular: inset 0 1px 0.5px rgba(255, 255, 255, 0.22);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.30);
+  --glass-blur: blur(22px) saturate(185%);
+}
+
+:root {
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 0.9375rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.375rem;
+  --text-md: 1rem;
+  --text-md--line-height: 1.625rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5625rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.8125rem;
+
+  /* 圆角映射（393px 下对应 6 / 10 / 14 / 20 / 28px） */
+  --radius-xs: 0.375rem;
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-sheet: 1.75rem;
+  --radius-pill: 9999px;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --leading-tight: 1.35;
+  --leading-body: 1.65;
+  --tap-min: 2.75rem;
+  --tabbar-height: 3.625rem;
+  --header-btn-size: 2.75rem;
+  --ease-ios-nav: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-ios-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-fast: cubic-bezier(0.2, 0, 0, 1);
+  --dur-nav: 340ms;
+  --dur-sheet: 320ms;
+  --dur-fast: 180ms;
+  --z-base: 1;
+  --z-stack-under: 10;
+  --z-stack-active: 20;
+  --z-floating-chrome: 40;
+  --z-sheet-backdrop: 60;
+  --z-sheet: 70;
+  --z-lightbox: 80;
+  --z-toast: 90;
+  --shell-gutter: 1rem;
+  --chrome-offset: 0.75rem;
+  --control-gap: 0.5rem;
+  --icon-size: 1.125rem;
+}

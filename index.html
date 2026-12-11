@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#F2F2F7">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <title>V2EX H5</title>
+    <script>
+      (() => {
+        let preference
+        let scale
+        try {
+          preference = localStorage.getItem('theme')
+          scale = Number(localStorage.getItem('readingScale'))
+        } catch {}
+        const theme = preference === 'light' || preference === 'dark'
+          ? preference
+          : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        const root = document.documentElement
+        root.dataset.theme = theme
+        root.style.colorScheme = theme
+        root.style.setProperty('--reading-scale', [0.92, 1, 1.08, 1.16].includes(scale) ? scale : 1)
+        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#000000' : '#F2F2F7'
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

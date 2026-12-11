@@ -1,0 +1,11 @@
+{
+  "npm": { "publish": false },
+  "git": {
+    "commitMessage": "chore(release): v${version}",
+    "tagName": "v${version}",
+    "pushArgs": ["--follow-tags"]
+  },
+  "hooks": {
+    "before:init": ["npm run typecheck", "npm run build"]
+  }
+}
