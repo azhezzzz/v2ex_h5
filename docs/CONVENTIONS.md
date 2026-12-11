@@ -11,7 +11,7 @@
   - 必选核心：`Vue 3.5+` (`<script setup lang="ts">`) + `TypeScript (strict)` + `Vite 8` + `Tailwind CSS v4` + **`vue-router` v5（内置 `vue-router/vite` 文件路由）** + **`@vueuse/core`** + **`konsta` v5（iOS 26 玻璃组件）** + **`@tanstack/vue-query` + `@tanstack/query-persist-client-core` + `@tanstack/query-async-storage-persister`** + `idb-keyval` + `dompurify` + `lucide-vue-next` + `vite-plugin-pwa` v2。
   - 阶段性按需引入：`reka-ui`（Phase 3 可手势拖拽关闭的 `@某人` 对话 `Drawer`）、`virtua`（详情页长回复阶段）、`photoswipe`（图片灯箱阶段）、`embla-carousel-vue`（确定横滑 Tab 时）、`motion-v`（需要弹簧物理动效时）。
   - 自研代码收敛在薄层胶水与必须掌控的核心体验：`PageStack`（Keep-Alive + 跟手右滑返回）、阻尼下拉刷新、不打扰刷新调度器、CF Pages 代理与本地个人库封装。
-- **包管理器**：统一使用 **`npm`**（提交 `package-lock.json`，不混用 `pnpm` / `yarn`）。
+- **包管理器与发版**：统一使用 **`npm`**（提交 `package-lock.json`，不混用 `pnpm` / `yarn`）；版本发布统一走 **`release-it`（`npm run release`）** 推送 `v*` tag 触发 GitHub Actions 部署至 Cloudflare Pages。
 - **验证红线**：每次代码提交前必须通过 `npm run typecheck` 与 `npm run build`；关键手势与 60/120fps 流畅度必须以 **iOS 真机 Safari / PWA 实测** 为验收标准，不能仅凭 CSS 写法主观认定流畅。
 
 ---
@@ -90,19 +90,22 @@
 
 - **单一数据归属（杜绝双层缓存打架）**：
   - **Service Worker** 只管 App Shell 预缓存与限量 V2EX 域名图片缓存，**严禁缓存任何 API 响应**。
-  - **本地数据三层职责分离**：`localStorage`（同步启动偏好 + 独立存放的 v2 Token）、`IndexedDB 个人库`（收藏、历史 500 条 LRU、已读 2000 条 LRU、节点总表）、`IndexedDB Query 快照`（仅匿名 v1 信息流与近期帖子白名单）。
+  - **本地数据三层职责分离**：`localStorage`（同步启动偏好 + 自定义 `apiBase`/`cdnBase`/`imageProxyTemplate` + 独立存放的 v2 Token）、`IndexedDB 个人库`（收藏、历史 500 条 LRU、已读 2000 条 LRU、节点总表）、`IndexedDB Query 快照`（仅匿名 v1 信息流与近期帖子白名单）。
 - **列表预填不污染完整缓存**：从列表进详情时，仅将列表已有字段作为 `placeholderData` 立即展示首屏，**不得将可能不完整的摘要当成完整详情写入正式缓存**。
 - **展示快照与刷新解耦**：后台静默刷新完成后，不得在用户阅读/滚动/转场中途强行重排当前列表；仅活动页在顶部静止态才静默替换，其余情况挂出轻量“有新内容 · 点此刷新”胶囊。
 - **PTR 与分页手势底线**：
   - 下拉刷新仅允许“落指时已在顶部且滚动稳定”的单指下拉触发，同时必须保留显式点击刷新入口；严禁全局 `touch-action: none`。
   - 分页加载 `IntersectionObserver` 必须绑定当前页面的独立滚动容器为 `root`，禁止为了拼 `@某人` 对话链自动拉全部分页。
-- **三层 Token 隔离**：用户填写 V2EX API v2 Token 后，边缘代理（`private, no-store`、不打日志）、Service Worker（所有 API 直通网络）、TanStack Query（会话隔离标识，**严禁把原始 Token 写进 Query Key**，永不落盘持久化）三层彻底隔离；退出或更换 Token 时立即清空相关 Query 缓存。
+- **三层 Token 隔离与代理安全**：
+  - 用户填写 V2EX API v2 Token 后，边缘代理（`private, no-store`、不打日志）、Service Worker（所有 API 直通网络）、TanStack Query（会话隔离标识，**严禁把原始 Token 写进 Query Key**，永不落盘持久化）三层彻底隔离；退出或更换 Token 时立即清空相关 Query 缓存。
+  - 本站内置边缘代理 `/api/v2ex/*` 上游固定为 `https://www.v2ex.com/api`，**严禁开放任意目标域名中转**；用户可在设置页自定义前端 `apiBase`、`cdnBase` 与 `imageProxyTemplate`（带测试与恢复默认），自定义 `apiBase` 与 `v2Token` 并存时必须明确提示安全风险，切换 `apiBase` 时清空/刷新当前 Query 缓存。
 
 ---
 
-## 7. Git 规范
+## 7. Git 与发版规范
 
-- 主分支：`main`
+- 主分支：`main`（平时 push 不触发线上部署）
+- 线上发布：统一执行 `npm run release`（`release-it` 自动改版本号、打 `vX.Y.Z` tag 并推送），由 GitHub Actions 自动部署至 Cloudflare Pages 项目 `v2ex-h5`
 - 提交信息遵循 **Conventional Commits**：
   - `feat:` 新功能（如 `feat(nav): add keep-alive page stack`）
   - `fix:` 修复问题

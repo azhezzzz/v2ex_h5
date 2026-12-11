@@ -33,6 +33,9 @@
 
 ```text
 v2ex_h5/
+├── .github/
+│   └── workflows/
+│       └── release.yml            # 监听 v* tag -> 构建 -> CF Pages (v2ex-h5) 发布 + GitHub Release
 ├── docs/                          # 强制开发约束、Token 与架构文档
 │   ├── ARCHITECTURE.md
 │   ├── CONVENTIONS.md
@@ -59,8 +62,9 @@ v2ex_h5/
 │   └── main.ts
 ├── typed-router.d.ts              # vue-router/vite 自动生成的强类型路由声明
 ├── index.html                     # PWA Meta + 防闪烁初始化脚本
+├── .release-it.json               # release-it 发版配置（改版本号 + commit + v* tag + push）
 ├── vite.config.ts                 # VueRouter()（必须早于 Vue()）+ Tailwind v4 + PWA + Dev Proxy
-└── wrangler.jsonc                 # Cloudflare Pages 本地联调与部署配置
+└── wrangler.jsonc                 # Cloudflare Pages (v2ex-h5) 本地联调与部署配置
 ```
 
 ---
@@ -81,7 +85,7 @@ v2ex_h5/
 ### 3.3 本地存储、离线恢复与刷新策略
 
 #### 三层存储职责（互不重叠）
-1. **启动级同步偏好（`localStorage`）**：`theme`、`readingScale`、`pinnedNodes`、`lastActiveTab`、独立存放的 `v2Token`。体积极小，保证首帧同步读取无闪烁。
+1. **启动级同步偏好（`localStorage`）**：`theme`、`readingScale`、`pinnedNodes`、`lastActiveTab`、自定义源配置（`apiBase`、`cdnBase`、`imageProxyTemplate`）、独立存放的 `v2Token`。体积极小，保证首帧同步读取无闪烁。
 2. **个人业务数据（`IndexedDB` 独立存储）**：
    - 收藏夹（区分“收藏记录元数据”与“完整正文是否已离线缓存”）；
    - 浏览历史（含必要展示字段与上次阅读位置，上限 `500` 条 LRU）；
@@ -147,6 +151,15 @@ v2ex_h5/
 >    - **Service Worker 层**：所有 `/api/*` 请求一律直通网络（不做 SW API 缓存）。
 >    - **客户端 Query 层**：鉴权 Query Key 仅使用**会话隔离标识**（严禁放入原始 Token），永不写入 IndexedDB 持久化；修改或移除 Token 时立即清空对应 Query 缓存。
 
+### 4.3 设置页自定义 API Base / CDN Base / 图片代理
+- **`apiBase`**（默认 `/api/v2ex`，走本站同源 Pages Functions）：支持用户填入自己的 CORS 反向代理前缀（如自建 CF Worker / Nginx）；前端直接请求该地址，**本站 `/api/v2ex/*` 绝不接受任意目标域名、绝不做开放代理**。
+- **`cdnBase`**（默认 `https://cdn.v2ex.com`）：仅重写 `cdn.v2ex.com` 域名的头像与 V2EX 官方图片前缀。
+- **`imageProxyTemplate`**（默认空，直连 + `no-referrer`）：可选高级项，支持类似 `https://my-img.example.com/?url={url}` 的模板，用于解决第三方外链图床加载慢或防盗链。
+- **交互与安全约束**：
+  - 设置页提供“连通性测试”和“一键恢复默认”；
+  - 切换 `apiBase` 时立即清空/刷新当前 Query 缓存，避免混入旧数据源；
+  - 若同时配置了自定义 `apiBase` 与 `v2Token`，界面必须显式提示 Token 将发送至该自定义代理，仅限可信自建代理使用。
+
 ---
 
 ## 5. PWA + Service Worker 策略
@@ -163,10 +176,24 @@ v2ex_h5/
 
 ---
 
-## 6. 分阶段推进计划
+## 6. 发布与 CI/CD 流水线（`release-it` + GitHub Actions → CF Pages）
 
-- **Phase 0（基座搭建）**：Vue 3.5 / Vite 8 / Tailwind v4 / Vue Router 5（内置文件路由）/ `@vueuse/core` / Konsta UI v5 / TanStack Query + 官方 Persister / PWA 脚手架 + `tokens.css`（`--rem-base: 16`）/ `base.css` / `glass.css` + 日夜间主题与阅读字号切换 + Konsta 固定栏 `672px` 居中约束验证 + CF Pages Proxy + 底座验收页。
+- **部署形态**：Cloudflare Pages + Pages Functions 一体部署，项目名默认 **`v2ex-h5`**（`dist/` 与 `functions/` 随同一次部署上线）。
+- **严格 Tag 触发**：平时 push `main` **不触发**线上部署；仅当本地执行 `npm run release`（由 `release-it` 完成 `npm.publish: false` 升级版本号 → 生成 release commit → 打 `vX.Y.Z` tag → `git push --follow-tags`）推送 `v*` tag 后，自动触发 `.github/workflows/release.yml`：
+  1. `npm ci` → `npm run typecheck` → `npm run build`；
+  2. 首次部署时通过 `wrangler pages project create v2ex-h5 --production-branch=main` 确保项目存在（已存在则跳过）；
+  3. 使用 `cloudflare/wrangler-action` 部署 `dist/`（含根目录 `functions/`）到 Cloudflare Pages Production；
+  4. 自动创建对应版本的 GitHub Release。
+- **GitHub Repository Secrets（不落盘、不进代码）**：
+  - `CLOUDFLARE_ACCOUNT_ID`
+  - `CLOUDFLARE_API_TOKEN`（最小权限：`Account → Cloudflare Pages → Edit`）
+
+---
+
+## 7. 分阶段推进计划
+
+- **Phase 0（基座搭建）**：Vue 3.5 / Vite 8 / Tailwind v4 / Vue Router 5（内置文件路由）/ `@vueuse/core` / Konsta UI v5 / TanStack Query + 官方 Persister / PWA 脚手架 + `tokens.css`（`--rem-base: 16`）/ `base.css` / `glass.css` + 日夜间主题与阅读字号切换 + Konsta 固定栏 `672px` 居中约束验证 + CF Pages Proxy + `release-it` 与 `.github/workflows/release.yml` + 底座验收页。
 - **Phase 1（导航与玻璃壳层）**：Vue Router 5 + PageStack Keep-Alive 缓存与淘汰 + 跟手右滑返回 + 基于 Konsta UI v5 的外层悬浮胶囊 Tabbar 与顶部玻璃按钮。
 - **Phase 2（信息流与节点）**：首页热门/最新/自定义节点列表 + 展示快照解耦与刷新调度器 + 阻尼下拉刷新 + 节点搜索与固定（按需引入 Embla）。
 - **Phase 3（详情与长回复）**：列表 `placeholderData` 首屏秒开 + Virtua 长回复真机锚点验证 + OP 高亮 + 基于 `reka-ui` `Drawer` 的 `@某人` 实色主体/局部玻璃顶栏对话抽屉。
-- **Phase 4（媒体、本地库与真机打磨）**：PhotoSwipe 大图灯箱 + IndexedDB 收藏/历史/已读管理 + v2 Token 设置与隔离清理 + iOS Safari / PWA 真机 60/120fps 验收。
+- **Phase 4（媒体、本地库与真机打磨）**：PhotoSwipe 大图灯箱 + IndexedDB 收藏/历史/已读管理 + 设置页（v2 Token 隔离清理 + 自定义 `apiBase` / `cdnBase` / `imageProxyTemplate` 与连通性测试）+ iOS Safari / PWA 真机 60/120fps 验收。

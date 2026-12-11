@@ -22,12 +22,12 @@ npm run typecheck
 npm run build
 ```
 
-## Cloudflare Pages 部署
+## Cloudflare Pages 部署与发版
 
-- **Build command**：`npm run build`
-- **Build output directory**：`dist`
-- `functions/api/v2ex/[[path]].ts` 将由 Cloudflare Pages 自动部署为同源边缘代理。
-- 本地模拟 Cloudflare Pages（含 Functions 代理）：
+- **部署形态**：Cloudflare Pages + Pages Functions 一体部署（项目名：`v2ex-h5`），`functions/api/v2ex/[[path]].ts` 随 `dist/` 同步部署为同源边缘反代。
+- **自动发版**：本地运行 `npm run release`（`release-it`）升级版本号并推送 `v*` tag，触发 `.github/workflows/release.yml` 自动校验、构建并部署到 Cloudflare Pages Production（平时 push `main` 不触发线上发布）。
+- **需配置的 GitHub Repository Secrets**：`CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`（`Account → Cloudflare Pages → Edit`）。
+- **本地模拟 Cloudflare Pages（含 Functions 代理）**：
 
 ```bash
 npm run build && npm run preview:cf
