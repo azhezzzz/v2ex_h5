@@ -18,6 +18,13 @@ function member(value: unknown): value is V2exMember {
 function node(value: unknown): value is V2exNode {
   return object(value) && typeof value.id === 'number' && typeof value.name === 'string' && typeof value.title === 'string'
 }
+function directoryNode(value: unknown): value is V2exNode {
+  return node(value) &&
+    (value.title_alternative == null || typeof value.title_alternative === 'string') &&
+    (value.avatar_normal == null || typeof value.avatar_normal === 'string') &&
+    (value.topics == null || (typeof value.topics === 'number' && Number.isFinite(value.topics))) &&
+    (value.stars == null || (typeof value.stars === 'number' && Number.isFinite(value.stars)))
+}
 function topic(value: unknown): value is V2exTopic {
   return object(value) && typeof value.id === 'number' && typeof value.title === 'string' &&
     typeof value.replies === 'number' && typeof value.created === 'number' && member(value.member) && node(value.node) &&
@@ -79,4 +86,8 @@ export async function fetchNode(name: string, signal?: AbortSignal) {
 }
 export async function fetchNodeTopics(name: string, signal?: AbortSignal) {
   return list(await request(`/topics/show.json?node_name=${encodeURIComponent(name)}`, signal), topic)
+}
+
+export async function fetchNodes(signal?: AbortSignal) {
+  return list(await request('/nodes/all.json', signal), directoryNode)
 }

@@ -33,7 +33,7 @@ function showNewContent() { applyPending(); scaffold.value?.scrollToTop() }
         <button class="control text-sm" type="button" :disabled="isFetching || nodeQuery.isFetching.value" @click="refresh">{{ isFetching ? '刷新中…' : '刷新' }}</button>
       </div>
       <SanitizedHtml v-if="node.header" :html="node.header" />
-      <p class="text-xs text-ink-secondary">{{ node.name }}<template v-if="node.topics !== undefined"> · {{ node.topics }} 个主题</template></p>
+      <p class="text-xs text-ink-secondary">{{ node.name }}<template v-if="node.topics != null"> · {{ node.topics }} 个主题</template></p>
       <CacheStatus :updated-at="nodeQuery.dataUpdatedAt.value" :failed="nodeQuery.isError.value" />
     </section>
     <LoadingRows v-else-if="nodeQuery.isPending.value" :count="1" />

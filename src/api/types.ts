@@ -11,12 +11,13 @@ export interface V2exNode {
   id: number
   name: string
   title: string
-  title_alternative?: string
+  title_alternative?: string | null
   url?: string
-  topics?: number
+  topics?: number | null
+  stars?: number | null
   header?: string | null
   footer?: string | null
-  avatar_normal?: string
+  avatar_normal?: string | null
 }
 
 export interface V2exTopic {

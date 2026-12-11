@@ -108,6 +108,9 @@ body {
 .skeleton-line { height: var(--text-md--line-height); margin-bottom: var(--control-gap); }
 .page-notices { top: calc(env(safe-area-inset-top) + var(--header-btn-size) + var(--chrome-offset) * 2); display: flex; justify-content: center; }
 .list-toolbar { display: flex; align-items: center; gap: var(--control-gap); justify-content: space-between; }
+.node-strip { display: flex; min-width: 0; gap: var(--control-gap); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.node-strip::-webkit-scrollbar { display: none; }
+.node-strip > * { flex-shrink: 0; white-space: nowrap; }
 .feed-segmented { display: flex; width: auto; padding: var(--radius-xs); border-radius: var(--radius-pill); background: var(--color-surface-subtle); }
 .feed-segmented .control { border: 0; border-radius: var(--radius-pill); font-size: var(--text-sm); z-index: var(--z-base); }
 .feed-segmented .control:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }

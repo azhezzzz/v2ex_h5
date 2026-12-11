@@ -5,11 +5,11 @@ import { del, get, set } from 'idb-keyval'
 import { computed, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { usePreferences } from '../composables/usePreferences'
 import type { V2exTopic } from './types'
-import { fetchHotTopics, fetchLatestTopics, fetchTopic, fetchTopicReplies, fetchNode, fetchNodeTopics } from './v2ex'
+import { fetchHotTopics, fetchLatestTopics, fetchTopic, fetchTopicReplies, fetchNode, fetchNodeTopics, fetchNodes } from './v2ex'
 
 const day = 24 * 60 * 60 * 1000
 const storageKey = 'v2ex-anonymous-query-v1'
-const allowed = new Set(['hot', 'latest', 'topic', 'replies', 'node', 'nodeTopics'])
+const allowed = new Set(['hot', 'latest', 'topic', 'replies', 'node', 'nodeTopics', 'nodes'])
 export const queryClient = new QueryClient({ defaultOptions: { queries: {
   staleTime: 2 * 60 * 1000, gcTime: day, retry: 1,
   refetchOnWindowFocus: true, refetchOnReconnect: true,
@@ -28,7 +28,7 @@ function persistenceOptions() {
   const source = usePreferences().resolvedApiBase.value
   const ownGeneration = generation
   const persister = createAsyncStoragePersister({
-    key: storageKey, throttleTime: 0,
+    key: storageKey, throttleTime: 1000,
     storage: {
       async getItem(key) {
         await writes
@@ -53,7 +53,7 @@ function persistenceOptions() {
         const key = query.queryKey
         return query.state.status === 'success' && key[0] === 'v1' && key[1] === source &&
           typeof key[2] === 'string' && allowed.has(key[2]) &&
-          key.length === (key[2] === 'hot' || key[2] === 'latest' ? 3 : 4)
+          key.length === (['hot', 'latest', 'nodes'].includes(key[2]) ? 3 : 4)
       },
     },
   }
@@ -78,9 +78,14 @@ const queryKey = (kind: string, parameter?: string) => {
   return parameter === undefined ? base : [...base, parameter]
 }
 
-export function useTopicListQuery(mode: MaybeRefOrGetter<'hot' | 'latest'>) {
-  return useQuery({ queryKey: computed(() => queryKey(toValue(mode))),
-    queryFn: ({ signal }) => toValue(mode) === 'hot' ? fetchHotTopics(signal) : fetchLatestTopics(signal) })
+export function useTopicListQuery(mode: MaybeRefOrGetter<'hot' | 'latest'>, nodeName?: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => toValue(nodeName) ? queryKey('nodeTopics', toValue(nodeName)) : queryKey(toValue(mode))),
+    queryFn: ({ signal }) => {
+      const name = toValue(nodeName)
+      return name ? fetchNodeTopics(name, signal) : toValue(mode) === 'hot' ? fetchHotTopics(signal) : fetchLatestTopics(signal)
+    },
+  })
 }
 export function useTopicDetailQuery(id: MaybeRefOrGetter<string | number>) {
   return useQuery({ queryKey: computed(() => queryKey('topic', String(toValue(id)))),
@@ -105,4 +110,9 @@ export function useNodeQuery(name: MaybeRefOrGetter<string>) {
 export function useNodeTopicsQuery(name: MaybeRefOrGetter<string>) {
   return useQuery({ queryKey: computed(() => queryKey('nodeTopics', toValue(name))),
     queryFn: ({ signal }) => fetchNodeTopics(toValue(name), signal) })
+}
+
+export function useNodesQuery() {
+  return useQuery({ queryKey: computed(() => queryKey('nodes')),
+    queryFn: ({ signal }) => fetchNodes(signal), staleTime: day })
 }
