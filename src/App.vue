@@ -10,7 +10,7 @@ import { usePwa } from './composables/usePwa'
 const route = useRoute()
 const router = useRouter()
 const { effectiveTheme, readingScale } = usePreferences()
-const { needRefresh, updateServiceWorker } = usePwa()
+const { needRefresh, remoteVersion, hasNewVersion, checkingUpdate, applyUpdate } = usePwa()
 
 watchEffect(() => {
   const root = document.documentElement
@@ -44,9 +44,10 @@ function goBack() {
     </main>
 
     <FloatingTabbar v-if="route.meta.showTabbar" />
-    <aside v-if="needRefresh" class="floating-chrome pwa-update" aria-live="polite">
-      <button class="glass control" type="button" @click="updateServiceWorker()">
-        有新版本 · 点击更新
+    <aside v-if="hasNewVersion" class="floating-chrome pwa-update" aria-live="polite">
+      <button class="glass control" type="button" @click="applyUpdate()">
+        <template v-if="needRefresh">有新版本{{ remoteVersion ? ' v' + remoteVersion : '' }} · 点击更新</template>
+        <template v-else>发现新版本 v{{ remoteVersion }} · {{ checkingUpdate ? '准备中…' : '点此刷新' }}</template>
       </button>
     </aside>
   </k-app>

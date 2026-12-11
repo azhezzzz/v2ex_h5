@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { normalizeApiBase, usePreferences } from '../composables/usePreferences'
+import { usePwa } from '../composables/usePwa'
 
 definePage({ meta: { title: '个人库', tab: '/library', showTabbar: true, stack: 'root' } })
 
 const appVersion = __APP_VERSION__
+const { status, needRefresh, checkingUpdate, updateCheckMessage, checkForUpdate, applyUpdate } = usePwa()
 const { resolvedApiBase, isCustomApiBase, setApiBase, resetApiBase } = usePreferences()
 const draft = ref(resolvedApiBase.value)
 const validationError = ref('')
@@ -90,6 +92,16 @@ async function testConnection() {
       </p>
     </section>
 
-    <p class="border-t border-border pt-3 text-sm text-ink-secondary">当前版本 v{{ appVersion }}</p>
+    <div class="grid gap-2 border-t border-border pt-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <p class="text-sm text-ink-secondary">当前版本 v{{ appVersion }}</p>
+        <button class="control" type="button" :disabled="checkingUpdate" @click="checkForUpdate(true)">
+          {{ checkingUpdate ? '检查中…' : '检查更新' }}
+        </button>
+        <button v-if="needRefresh" class="control" type="button" @click="applyUpdate()">立即更新</button>
+      </div>
+      <p class="text-sm text-ink-secondary" role="status">PWA · {{ status }}</p>
+      <p class="text-sm text-ink-secondary" role="status">{{ updateCheckMessage }}</p>
+    </div>
   </section>
 </template>

@@ -9,6 +9,30 @@ const { version: appVersion } = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
 ) as { version: string }
 
+const appConfig = JSON.stringify({
+  version: appVersion,
+  defaultApiBase: '/api/v2ex',
+  defaultCdnBase: 'https://cdn.v2ex.com',
+})
+
+const appConfigPlugin: Plugin = {
+  name: 'app-config',
+  transformIndexHtml() {
+    return [{ tag: 'meta', attrs: { name: 'app-version', content: appVersion }, injectTo: 'head' }]
+  },
+  configureServer(server) {
+    server.middlewares.use((request, response, next) => {
+      if (request.url?.split('?')[0] !== '/app-config.json') return next()
+      response.setHeader('Cache-Control', 'no-cache')
+      response.setHeader('Content-Type', 'application/json; charset=utf-8')
+      response.end(appConfig)
+    })
+  },
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'app-config.json', source: appConfig })
+  },
+}
+
 const health: Plugin = {
   name: 'dev-health',
   configureServer(server) {
@@ -37,6 +61,7 @@ export default defineConfig({
     Vue(),
     tailwindcss(),
     health,
+    appConfigPlugin,
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
