@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useResizeObserver, useWindowSize } from '@vueuse/core'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { readingScales, usePreferences } from '../composables/usePreferences'
 import { usePwa } from '../composables/usePwa'
 
@@ -8,7 +8,7 @@ definePage({ meta: { title: 'V2EX', tab: '/', showTabbar: true, stack: 'root' } 
 
 const appVersion = __APP_VERSION__
 
-const { theme, readingScale } = usePreferences()
+const { theme, readingScale, resolvedApiBase, buildV2exApiUrl } = usePreferences()
 const { installed, status } = usePwa()
 const { width, height } = useWindowSize()
 const rem = ref('')
@@ -21,11 +21,12 @@ const themes = [
   { value: 'dark', label: '深色' },
   { value: 'system', label: '跟随系统' },
 ] as const
-const endpoints = ['/api/health', '/api/v2ex/topics/hot.json'] as const
+const endpoints = ['health', 'hot'] as const
 type Endpoint = typeof endpoints[number]
+const endpointUrls = computed(() => ({ health: '/api/health', hot: buildV2exApiUrl('/topics/hot.json') }))
 const results = reactive<Record<Endpoint, { pending: boolean; message: string }>>({
-  '/api/health': { pending: false, message: '' },
-  '/api/v2ex/topics/hot.json': { pending: false, message: '' },
+  health: { pending: false, message: '' },
+  hot: { pending: false, message: '' },
 })
 
 async function check(endpoint: Endpoint) {
@@ -33,7 +34,7 @@ async function check(endpoint: Endpoint) {
   result.pending = true
   result.message = '请求中…'
   try {
-    const response = await fetch(endpoint, { signal: AbortSignal.timeout(10_000) })
+    const response = await fetch(endpointUrls.value[endpoint], { signal: AbortSignal.timeout(10_000) })
     if (!response.ok) {
       const retryLater = response.status === 429 || response.status >= 500
       result.message = `HTTP ${response.status}${retryLater ? ' · 请稍后重试' : ''}`
@@ -75,13 +76,14 @@ async function check(endpoint: Endpoint) {
       <div class="flex justify-between gap-2"><dt>版本</dt><dd>v{{ appVersion }}</dd></div>
       <div class="flex justify-between gap-2"><dt>视口</dt><dd>{{ width }} × {{ height }} px</dd></div>
       <div class="flex justify-between gap-2"><dt>1rem</dt><dd>{{ rem }}</dd></div>
+      <div class="flex justify-between gap-2"><dt class="shrink-0">API Base</dt><dd class="min-w-0 break-all text-right">{{ resolvedApiBase }}</dd></div>
       <div class="flex justify-between gap-2"><dt>PWA</dt><dd>{{ installed ? '独立窗口' : '浏览器' }} · {{ status }}</dd></div>
     </dl>
 
     <div class="grid gap-2 border-t border-border pt-4">
       <div v-for="endpoint in endpoints" :key="endpoint">
-        <button type="button" class="control text-sm" :disabled="results[endpoint].pending" @click="check(endpoint)">
-          测试 {{ endpoint }}
+        <button type="button" class="control max-w-full break-all text-sm" :disabled="results[endpoint].pending" @click="check(endpoint)">
+          测试 {{ endpointUrls[endpoint] }}
         </button>
         <p class="mt-1 break-words text-sm text-ink-secondary" aria-live="polite">{{ results[endpoint].message }}</p>
       </div>

@@ -1,13 +1,95 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
+import { normalizeApiBase, usePreferences } from '../composables/usePreferences'
+
 definePage({ meta: { title: '个人库', tab: '/library', showTabbar: true, stack: 'root' } })
 
 const appVersion = __APP_VERSION__
+const { resolvedApiBase, isCustomApiBase, setApiBase, resetApiBase } = usePreferences()
+const draft = ref(resolvedApiBase.value)
+const validationError = ref('')
+const message = ref('')
+const pending = ref(false)
+watch(resolvedApiBase, value => { draft.value = value })
+watch(draft, () => { validationError.value = ''; message.value = '' }, { flush: 'sync' })
+
+function save() {
+  const result = setApiBase(draft.value)
+  validationError.value = result.ok ? '' : result.error
+  if (result.ok) {
+    draft.value = result.value
+    message.value = '已保存 API 地址。'
+  }
+}
+
+function reset() {
+  resetApiBase()
+  draft.value = resolvedApiBase.value
+  validationError.value = ''
+  message.value = '已恢复默认 API 地址。'
+}
+
+async function testConnection() {
+  const result = normalizeApiBase(draft.value)
+  validationError.value = result.ok ? '' : result.error
+  if (!result.ok) return
+  pending.value = true
+  const testedBase = result.value
+  message.value = `正在测试 ${testedBase}…`
+  try {
+    const response = await fetch(`${testedBase}/topics/hot.json`, {
+      signal: AbortSignal.timeout(10_000), credentials: 'omit', cache: 'no-store',
+    })
+    if (response.status === 403) message.value = 'HTTP 403 · 上游拒绝（可能被防护拦截）'
+    else if (response.status === 429) message.value = 'HTTP 429 · 请稍后重试'
+    else if (!response.ok) message.value = `HTTP ${response.status} · 请求失败，请稍后重试`
+    else {
+      const data: unknown = await response.json()
+      message.value = Array.isArray(data)
+        ? `HTTP ${response.status} · ${data.length} 条主题`
+        : `HTTP ${response.status} · 响应格式异常，预期为主题列表`
+    }
+  } catch (error) {
+    message.value = error instanceof Error && error.name === 'TimeoutError'
+      ? '请求超时 · 请检查地址或稍后重试'
+      : error instanceof SyntaxError ? '响应格式异常 · 未返回有效 JSON'
+        : 'CORS 或网络失败 · 请检查代理是否允许浏览器跨域访问'
+  } finally {
+    message.value = `${testedBase} · ${message.value}`
+    pending.value = false
+  }
+}
 </script>
 
 <template>
   <section class="grid gap-3 rounded-lg bg-surface p-5">
     <h1 class="text-xl font-semibold">个人库</h1>
     <p class="reading text-ink-secondary">收藏和浏览历史将在后续阶段开放。</p>
+
+    <section class="grid min-w-0 gap-3 border-t border-border pt-3" aria-labelledby="network-heading">
+      <h2 id="network-heading" class="text-lg font-semibold">网络与 API 代理</h2>
+      <label for="api-base" class="text-sm font-medium">API 地址前缀</label>
+      <input id="api-base" v-model="draft" class="field-input" type="text" inputmode="url"
+        autocomplete="off" autocapitalize="off" :spellcheck="false" :disabled="pending"
+        :aria-invalid="Boolean(validationError)" aria-describedby="api-help api-error api-active"
+        placeholder="/api/v2ex 或 https://your-proxy.example.com/api">
+      <p id="api-error" class="text-sm text-danger" aria-live="polite">{{ validationError }}</p>
+      <p id="api-active" class="break-words text-sm text-ink-secondary">
+        当前生效（{{ isCustomApiBase ? '自定义' : '默认' }}）：{{ resolvedApiBase }}
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="control" :disabled="pending" @click="save">保存</button>
+        <button type="button" class="control" :disabled="pending" @click="testConnection">
+          {{ pending ? '测试中…' : '测试连通性' }}
+        </button>
+        <button type="button" class="control" :disabled="pending" @click="reset">恢复默认</button>
+      </div>
+      <p class="break-words text-sm text-ink-secondary" role="status">{{ message }}</p>
+      <p id="api-help" class="text-sm text-ink-secondary">
+        默认走内置 /api/v2ex；自定义地址需支持浏览器 CORS。后续若配合 V2EX v2 Token 使用，Token 将发送至该代理，仅限填写可信自建反代。
+      </p>
+    </section>
+
     <p class="border-t border-border pt-3 text-sm text-ink-secondary">当前版本 v{{ appVersion }}</p>
   </section>
 </template>

@@ -113,6 +113,22 @@ body {
   cursor: pointer;
 }
 
+.field-input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: var(--control-gap) var(--chrome-offset);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-md);
+  line-height: var(--text-md--line-height);
+}
+
+.field-input::placeholder { color: var(--color-ink-secondary); }
+.field-input[aria-invalid="true"] { border-color: var(--color-danger); }
+
 .control[aria-pressed="true"] {
   background: var(--color-accent-soft);
   border-color: var(--color-border-strong);
