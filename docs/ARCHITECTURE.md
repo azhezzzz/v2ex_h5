@@ -5,13 +5,13 @@
 ```text
 ┌──────────────────────────────────────────────────────────┐
 │                    V2EX Glass H5 / PWA                   │
-│  Vue 3 + TypeScript + Tailwind CSS v4 (@theme inline)    │
+│  Vue 3.5 + TS + Vite 8 + Tailwind v4 + Konsta UI v5      │
 ├──────────────────┬──────────────────┬────────────────────┤
 │  Router + Stack  │  Data & Storage  │  Shell Overlays    │
-│ - Vue Router     │ - TanStack Query │ - Glass Tabbar     │
-│   (URL/History)  │   (在线新鲜度)    │ - Glass Header     │
-│ - PageStack      │ - v1/v2 Adapter  │ - MentionDrawer    │
-│   (KeepAlive/转场)│ - IndexedDB      │ - PhotoSwipe       │
+│ - Vue Router 5   │ - TanStack Query │ - Konsta Glass Nav │
+│   (File Routes)  │   + Official     │ - Glass Tabbar     │
+│ - PageStack      │     Persister    │ - Reka UI Drawer   │
+│   (KeepAlive/转场)│ - VueUse / IDB   │ - PhotoSwipe       │
 │                  │   (收藏/历史/已读)│ - PWA Update Toast │
 └────────┬─────────┴────────┬─────────┴────────────────────┘
          │                  │  /api/v2ex/* (Same-Origin)
@@ -44,16 +44,22 @@ v2ex_h5/
 │   └── icons/                     # PWA 图标（192 / 512 / maskable / apple-touch-icon）
 ├── src/
 │   ├── styles/                    # tokens.css / base.css / glass.css / prose.css
-│   ├── router/                    # index.ts（URL 路由表、深链、刷新恢复）
+│   ├── pages/                     # Vue Router 5 扁平文件路由页面（无目录嵌套布局）
+│   │   ├── index.vue              # /          首页信息流（根 Tab）
+│   │   ├── nodes.vue              # /nodes     节点广场（根 Tab）
+│   │   ├── library.vue            # /library   收藏 / 历史 / 设置（根 Tab）
+│   │   ├── t.[id].vue             # /t/:id     帖子详情（推入 PageStack）
+│   │   └── go.[name].vue          # /go/:name  节点帖子流（推入 PageStack）
+│   ├── router/                    # index.ts（接入 auto-routes、RouteMeta 类型与守卫）
 │   ├── api/                       # client.ts / v2ex.ts / types.ts / queries.ts
 │   ├── stores/                    # navStack.ts / userLocal.ts / overlay.ts
-│   ├── composables/               # useTheme / useReadingScale / usePwa / 手势钩子
-│   ├── components/                # glass/ nav/ topic/ overlay/
-│   ├── views/                     # FeedView / NodesView / TopicDetailView / NodeFeedView / LibraryView
+│   ├── composables/               # 基于 @vueuse/core 扩展的项目特有 hooks & 手势
+│   ├── components/                # glass/ (Konsta 封装) nav/ topic/ overlay/ (Reka Drawer)
 │   ├── App.vue                    # 外壳：PageStack + 外层悬浮玻璃 Chrome + 全局浮层
 │   └── main.ts
+├── typed-router.d.ts              # vue-router/vite 自动生成的强类型路由声明
 ├── index.html                     # PWA Meta + 防闪烁初始化脚本
-├── vite.config.ts                 # Vite + Vue + Tailwind v4 + vite-plugin-pwa + Dev Proxy
+├── vite.config.ts                 # VueRouter()（必须早于 Vue()）+ Tailwind v4 + PWA + Dev Proxy
 └── wrangler.jsonc                 # Cloudflare Pages 本地联调与部署配置
 ```
 
@@ -61,16 +67,16 @@ v2ex_h5/
 
 ## 3. 导航、页面栈与缓存架构
 
-### 3.1 Vue Router 与 PageStack 分工
-- **Vue Router**：负责真实 URL（如 `/`、`/t/:id`、`/go/:name`、`/nodes`、`/library`）、浏览器 History、分享链接直达与页面刷新恢复。
-- **自研轻量 PageStack（`navStack.ts`）**：
+### 3.1 Vue Router 5 与 PageStack 分工
+- **Vue Router 5（内置 `vue-router/vite` 文件路由）**：负责真实 URL（`src/pages/` 扁平点语法映射 `/`、`/t/:id`、`/go/:name`、`/nodes`、`/library`）、强类型 `typed-router.d.ts`、浏览器 History、分享链接直达与刷新恢复；每页通过 `definePage({ meta: { ... } })` 声明根 Tab / Tabbar 显隐 / 栈属性（注意 `vite.config.ts` 中 `VueRouter()` 插件必须位于 `Vue()` 之前）。
+- **自研轻量 PageStack（`navStack.ts`，保持极薄）**：
   - 维护活动栈帧列表（上限淘汰策略，如保留最近 `8` 层防止长浏览内存膨胀），每层独立 `overflow-y: auto` 容器与精确 `scrollTop` 恢复。
   - 承载跟手右滑返回转场（顶层平移 + 底层 `-30%` 视差 + 压暗幕），完成后触发 `router.back()` 保持 URL 与栈状态严格一致。
-  - 浏览器系统返回 / 物理返回键统一遵循浮层关闭优先级：`PhotoSwipe > MentionDrawer > PageStack > Tab`。
+  - 浏览器系统返回 / 物理返回键统一遵循浮层关闭优先级：`PhotoSwipe > MentionDrawer (Reka UI) > PageStack > Tab`。
 
 ### 3.2 壳层布局隔离（规避 Safari `transform` + `fixed` 坑）
 - 任何需要施加 `transform` 的页面栈容器内部**禁止放置 `position: fixed` 悬浮控件**。
-- 底部悬浮胶囊 Tabbar、顶部悬浮玻璃导航按钮、Sheet、PhotoSwipe 均位于 App 根壳层，统一约束 `max-width: var(--vw-max); margin: 0 auto;`。
+- 底部悬浮胶囊 Tabbar、顶部悬浮玻璃导航按钮（优先复用 **Konsta UI v5** 组件）、Sheet（`reka-ui` `Drawer`）、PhotoSwipe 均位于 App 根壳层，统一约束 `max-width: var(--vw-max); margin: 0 auto;`（Phase 0 需首要验证 Konsta 固定栏在 `672px` 居中壳层下的宽度与定位表现）。
 
 ### 3.3 本地存储、离线恢复与刷新策略
 
@@ -81,7 +87,7 @@ v2ex_h5/
    - 浏览历史（含必要展示字段与上次阅读位置，上限 `500` 条 LRU）；
    - 已读映射（`readAt + lastReplyCount`，上限 `2000` 条 LRU，用于标题降权与检测新回复）；
    - 节点总表索引（`/nodes/all.json` 缓存，供离线节点搜索，不重复进入第 3 层）。
-3. **匿名 API 快照（`IndexedDB` + TanStack Query Persister）**：
+3. **匿名 API 快照（`IndexedDB` + `@tanstack/query-persist-client-core` + `@tanstack/query-async-storage-persister`）**：
    - 采用**匿名 v1 Query 白名单**，仅持久化热门、最新、常逛节点与近期帖子快照，同时校验请求确实未携带 Token；
    - 无需等待网络，IndexedDB 异步恢复完成后立即渲染缓存，且**先完成快照恢复再发起首轮网络校验**，避免恢复与请求竞争；
    - 满足 `gcTime >= maxAge`，为快照设置条目/体积上限；版本号仅在数据结构不兼容时递增（绝不绑定每次 build hash），升级仅清理 Query 快照，个人数据走独立迁移。
@@ -159,8 +165,8 @@ v2ex_h5/
 
 ## 6. 分阶段推进计划
 
-- **Phase 0（基座搭建）**：Git 初始化 + Vue 3 / Vite / Tailwind v4 / Vue Router / Query / PWA 脚手架 + `tokens.css` / `base.css` / `glass.css` + 日夜间主题与阅读字号切换 + CF Pages Proxy + 底座验收页。
-- **Phase 1（导航与玻璃壳层）**：Vue Router + PageStack Keep-Alive 缓存与淘汰 + 跟手右滑返回 + 外层悬浮胶囊 Tabbar 与顶部玻璃按钮。
-- **Phase 2（信息流与节点）**：首页热门/最新/自定义节点列表 + 阻尼下拉刷新 + 节点搜索与固定（按需引入 Embla）。
-- **Phase 3（详情与长回复）**：列表 `placeholderData` 首屏秒开 + Virtua 长回复真机锚点验证 + OP 高亮 + `@某人` 实色主体/局部玻璃顶栏对话抽屉。
+- **Phase 0（基座搭建）**：Vue 3.5 / Vite 8 / Tailwind v4 / Vue Router 5（内置文件路由）/ `@vueuse/core` / Konsta UI v5 / TanStack Query + 官方 Persister / PWA 脚手架 + `tokens.css`（`--rem-base: 16`）/ `base.css` / `glass.css` + 日夜间主题与阅读字号切换 + Konsta 固定栏 `672px` 居中约束验证 + CF Pages Proxy + 底座验收页。
+- **Phase 1（导航与玻璃壳层）**：Vue Router 5 + PageStack Keep-Alive 缓存与淘汰 + 跟手右滑返回 + 基于 Konsta UI v5 的外层悬浮胶囊 Tabbar 与顶部玻璃按钮。
+- **Phase 2（信息流与节点）**：首页热门/最新/自定义节点列表 + 展示快照解耦与刷新调度器 + 阻尼下拉刷新 + 节点搜索与固定（按需引入 Embla）。
+- **Phase 3（详情与长回复）**：列表 `placeholderData` 首屏秒开 + Virtua 长回复真机锚点验证 + OP 高亮 + 基于 `reka-ui` `Drawer` 的 `@某人` 实色主体/局部玻璃顶栏对话抽屉。
 - **Phase 4（媒体、本地库与真机打磨）**：PhotoSwipe 大图灯箱 + IndexedDB 收藏/历史/已读管理 + v2 Token 设置与隔离清理 + iOS Safari / PWA 真机 60/120fps 验收。

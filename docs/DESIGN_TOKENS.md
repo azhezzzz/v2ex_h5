@@ -6,14 +6,14 @@
 
 ## 1. 全局参数化 `rem` 与容器宽度
 
-参考 Ray 站（`raybet02.com`）的纯 CSS `rem + vmin + clamp` 方案，将其完全变量化并把**根字号上限与容器最大宽度解耦**：
+参考 Ray 站（`raybet02.com`）的纯 CSS `rem + vmin + clamp` 方案，将其完全变量化并把**根字号上限与容器最大宽度解耦**。为与 **Tailwind CSS v4** 及 **Konsta UI v5** 等现成组件库 100% 原生兼容（避免第三方组件尺寸被压小），基准根字号采用标准 **`16`**，封顶 **`19.2px`**（保持与 `10px ~ 12px` 完全一致的 **`1.0x ~ 1.2x`** 缩放倍率）：
 
 ```css
 :root {
   /* 1) 核心设计参数（无单位） */
   --design-width: 393;       /* 移动端设计基准宽度 (iPhone 15/16) */
-  --rem-base: 10;            /* 基准根字号：393px 下 1rem = 10px */
-  --rem-max-px: 12;          /* 根字号封顶：与容器宽度解耦，避免大屏阅读过度膨胀 */
+  --rem-base: 16;            /* 基准根字号：393px 下 1rem = 16px（原生对齐 Tailwind v4 / Konsta） */
+  --rem-max-px: 19.2;        /* 根字号封顶（1.2x）：与容器宽度解耦，避免大屏阅读过度膨胀 */
   --app-max-width: 672;      /* 页面最大宽度：与 Ray 站保持一致 (672px) */
 
   /* 2) 自动推导变量 */
@@ -24,7 +24,7 @@
 
   /* 3) 正文阅读字号独立倍率：小 0.92 | 标准 1 | 大 1.08 | 特大 1.16 */
   --reading-scale: 1;
-  --reading-max-width: 62rem;
+  --reading-max-width: 38.75rem; /* 393px 下约 620px */
 }
 
 html {
@@ -56,23 +56,25 @@ body {
 
 ### 实际缩放表（对比）
 
-| 视口短边 | `1rem` | `1.5rem` 正文 | `4.4rem` 按钮 | 说明 |
+| 视口短边 | `1rem` | `0.9375rem` 正文 | `2.75rem` 按钮 | 说明 |
 | ---: | ---: | ---: | ---: | --- |
-| 320px ~ 393px | `10.00px` | `15.0px` | `44.0px` | 保底不继续缩小 |
-| 430px (Pro Max) | `10.94px` | `16.4px` | `48.1px` | 随屏宽温和放大 |
-| 472px+ (平板/桌面) | `12.00px` | `18.0px` | `52.8px` | 根字号封顶 `12px`，容器最宽 `672px` 居中 |
+| 320px ~ 393px | `16.00px` | `15.0px` | `44.0px` | `1.0x` 保底不继续缩小 |
+| 430px (Pro Max) | `17.51px` | `16.4px` | `48.1px` | 随屏宽温和放大 (`1.094x`) |
+| 472px+ (平板/桌面) | `19.20px` | `18.0px` | `52.8px` | 根字号封顶 `19.2px` (`1.2x`)，容器最宽 `672px` 居中 |
 
 ---
 
-## 2. Tailwind CSS v4 `@theme inline` 对齐规则
+## 2. Tailwind CSS v4 `@theme inline` 与 Konsta UI v5 对齐规则
 
-本项目**不使用 `postcss-pxtorem`**。为让 Tailwind v4 工具类无缝消费动态主题变量与 `1rem = 10px` 尺度，**必须使用 `@theme inline`**（确保编译后引用运行时 `var(--...)` 而非静态字面量），并同步重写 `spacing`、`font-size`、`line-height`、`border-radius` 默认尺度：
+本项目**不使用 `postcss-pxtorem`**。因为采用标准 `1rem = 16px` 基准，Tailwind CSS v4 默认间距（`--spacing: 0.25rem`，即 `p-4 = 1rem = 16px`）与 **Konsta UI v5**（`@import "konsta/vue/theme.css"`）内置尺寸无需二次换算即可直接按 `1.0x ~ 1.2x` 等比例缩放。
+
+为让 Tailwind v4 工具类无缝消费运行时日/夜间动态变量，语义 Token **必须使用 `@theme inline`**（确保编译后引用运行时 `var(--...)` 而非静态字面量）：
 
 ```css
-@theme inline {
-  /* 间距基数：1 unit = 0.4rem (393px 下 4px)，p-4 = 1.6rem (16px) */
-  --spacing: 0.4rem;
+@import "tailwindcss";
+@import "konsta/vue/theme.css";
 
+@theme inline {
   /* 颜色映射 */
   --color-canvas: var(--color-canvas);
   --color-surface: var(--color-surface);
@@ -88,28 +90,28 @@ body {
   --color-danger: var(--color-danger);
   --color-success: var(--color-success);
 
-  /* 字号与默认行高映射 */
-  --text-2xs: 1.1rem;
-  --text-2xs--line-height: 1.5rem;
-  --text-xs: 1.2rem;
-  --text-xs--line-height: 1.6rem;
-  --text-sm: 1.35rem;
-  --text-sm--line-height: 1.9rem;
-  --text-base: 1.5rem;
-  --text-base--line-height: 2.2rem;
-  --text-md: 1.6rem;
-  --text-md--line-height: 2.6rem;
-  --text-lg: 1.8rem;
-  --text-lg--line-height: 2.5rem;
-  --text-xl: 2.2rem;
-  --text-xl--line-height: 2.9rem;
+  /* 语义字号与默认行高映射（393px 下对应 11 / 12 / 14 / 15 / 16 / 18 / 22px） */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 0.9375rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.375rem;
+  --text-md: 1rem;
+  --text-md--line-height: 1.625rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5625rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.8125rem;
 
-  /* 圆角映射 */
-  --radius-xs: 0.6rem;
-  --radius-sm: 1rem;
-  --radius-md: 1.4rem;
-  --radius-lg: 2rem;
-  --radius-sheet: 2.8rem;
+  /* 圆角映射（393px 下对应 6 / 10 / 14 / 20 / 28px） */
+  --radius-xs: 0.375rem;
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-sheet: 1.75rem;
   --radius-pill: 9999px;
 }
 ```
@@ -161,9 +163,9 @@ body {
 - `--font-mono`: `"SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`
 - `--leading-tight: 1.35`（卡片标题、导航标题）
 - `--leading-body: 1.65`（帖子正文与长回复行高）
-- `--tap-min: 4.4rem`（iOS HIG 最小触控热区 44pt）
-- `--tabbar-height: 5.8rem`（底部悬浮胶囊总高度基准）
-- `--header-btn-size: 4.4rem`（顶部圆形玻璃按钮尺寸）
+- `--tap-min: 2.75rem`（iOS HIG 最小触控热区 44pt，393px 下 44px）
+- `--tabbar-height: 3.625rem`（底部悬浮胶囊总高度基准，393px 下 58px）
+- `--header-btn-size: 2.75rem`（顶部圆形玻璃按钮尺寸，393px 下 44px）
 
 ---
 

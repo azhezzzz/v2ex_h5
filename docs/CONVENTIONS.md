@@ -7,9 +7,10 @@
 ## 1. 协作与工程原则
 
 - **职责分离**：架构设计与文档把关由主控协调，**所有具体业务代码与脚手架实现统一委托给编码 Agent 执行**，编码前必须先阅读 `docs/` 三份文档并严格对照实现。
-- **按需引入，拒绝提前堆料**：
-  - 必选核心：`Vue 3` (`<script setup lang="ts">`) + `TypeScript (strict)` + `Vite` + `Tailwind CSS v4` + `@tanstack/vue-query` + `vue-router` + `idb-keyval` + `dompurify` + `vite-plugin-pwa`。
-  - 阶段性按需引入：`virtua`（详情页长回复阶段）、`photoswipe`（图片灯箱阶段）、`embla-carousel-vue`（确定横滑 Tab 时）、`motion-v`（需要弹簧物理动效时）。
+- **优先复用成熟好库，最小化自研维护面**：
+  - 必选核心：`Vue 3.5+` (`<script setup lang="ts">`) + `TypeScript (strict)` + `Vite 8` + `Tailwind CSS v4` + **`vue-router` v5（内置 `vue-router/vite` 文件路由）** + **`@vueuse/core`** + **`konsta` v5（iOS 26 玻璃组件）** + **`@tanstack/vue-query` + `@tanstack/query-persist-client-core` + `@tanstack/query-async-storage-persister`** + `idb-keyval` + `dompurify` + `lucide-vue-next` + `vite-plugin-pwa` v2。
+  - 阶段性按需引入：`reka-ui`（Phase 3 可手势拖拽关闭的 `@某人` 对话 `Drawer`）、`virtua`（详情页长回复阶段）、`photoswipe`（图片灯箱阶段）、`embla-carousel-vue`（确定横滑 Tab 时）、`motion-v`（需要弹簧物理动效时）。
+  - 自研代码收敛在薄层胶水与必须掌控的核心体验：`PageStack`（Keep-Alive + 跟手右滑返回）、阻尼下拉刷新、不打扰刷新调度器、CF Pages 代理与本地个人库封装。
 - **包管理器**：统一使用 **`npm`**（提交 `package-lock.json`，不混用 `pnpm` / `yarn`）。
 - **验证红线**：每次代码提交前必须通过 `npm run typecheck` 与 `npm run build`；关键手势与 60/120fps 流畅度必须以 **iOS 真机 Safari / PWA 实测** 为验收标准，不能仅凭 CSS 写法主观认定流畅。
 
@@ -18,13 +19,13 @@
 ## 2. 目录与命名规范
 
 - **组件 (`src/components/`)**：使用 `PascalCase.vue`，按职责分目录：
-  - `glass/`：Liquid Glass 基础原语（`GlassPill.vue`、`GlassCircleBtn.vue`、`GlassSheet.vue`）
+  - `glass/`：基于 **Konsta UI v5** 封装的 Liquid Glass 壳层与按钮原语（补充 `672px` 最大宽度约束与 Safari 降级）
   - `nav/`：导航壳层与页面栈（`PageStackView.vue`、`FloatingTabbar.vue`、`FloatingHeader.vue`）
   - `topic/`：帖子与回复业务组件
-  - `overlay/`：全局浮层（`MentionDrawer.vue`、`PhotoLightbox.vue`、`PwaUpdateBanner.vue`）
-- **视图页面 (`src/views/`)**：以 `View.vue` 结尾（如 `FeedView.vue`、`TopicDetailView.vue`、`NodesView.vue`、`NodeFeedView.vue`、`LibraryView.vue`）。
-- **路由与导航 (`src/router/`, `src/stores/navStack.ts`)**：`vue-router` 管 URL / History / 深链与刷新恢复，`navStack` 管 Keep-Alive 缓存与转场。
-- **逻辑复用 (`src/composables/`)**：以 `use` 开头的 `camelCase.ts`（如 `useTheme.ts`、`useReadingScale.ts`、`useEdgeSwipeBack.ts`）。
+  - `overlay/`：全局浮层（普通轻量弹窗优先用 Konsta，可手势拖拽关闭的 `MentionDrawer.vue` 用 **`reka-ui` `Drawer`**；另含 `PhotoLightbox.vue`、`PwaUpdateBanner.vue`）
+- **文件路由页面 (`src/pages/`)**：采用 **`vue-router` v5 内置文件路由（`vue-router/vite`）**，统一使用**扁平点语法**（`index.vue`、`nodes.vue`、`library.vue`、`t.[id].vue`、`go.[name].vue`），**禁止使用目录嵌套 `<RouterView>` 布局**以免与 `PageStack` 冲突；每个页面顶部用 `definePage({ meta: { ... } })` 声明根 Tab、Tabbar 显隐与栈属性，自动生成的路由类型输出到 `typed-router.d.ts`。
+- **路由与导航 (`src/router/`, `src/stores/navStack.ts`)**：`vue-router` v5（消费 `vue-router/auto-routes`）管 URL / History / 深链与刷新恢复，`navStack` 管 Keep-Alive 缓存与转场。
+- **逻辑复用 (`src/composables/`)**：以 `use` 开头的 `camelCase.ts`；**优先直接使用 `@vueuse/core`**（主题、网络在线、页面可见性、滚动、`IntersectionObserver`、本地存储等），仅手写项目特有的领域与手势 hook（如 `useReadingScale.ts`、`usePwa.ts`、`useEdgeSwipeBack.ts`）。
 - **状态与接口 (`src/stores/`, `src/api/`)**：`camelCase.ts`，类型集中定义于 `src/api/types.ts` 或模块同级 `types.ts`。
 
 ---
@@ -34,8 +35,8 @@
 项目采用 **纯 CSS 参数化 `rem + vmin + clamp`**（参考 Ray 站方案并针对阅读场景解耦字号上限），**严禁引入 `lib-flexible` 或 `postcss-pxtorem`**：
 
 - 基准设计稿宽度：`--design-width: 393`
-- 基准根字号：`--rem-base: 10`（393px 下 **`1rem = 10px`**）
-- 根字号范围：**`10px ~ 12px`**（与容器宽度解耦，大屏不整体膨胀）
+- 基准根字号：`--rem-base: 16`（393px 下 **`1rem = 16px`**，原生对齐 Tailwind CSS v4 与 Konsta UI v5）
+- 根字号范围：**`16px ~ 19.2px`**（`1.0x ~ 1.2x`，与容器宽度解耦，大屏不整体膨胀）
 - 容器最大宽度：**`--app-max-width: 672`**（与 Ray 站一致，竖屏 `672px`，横屏 `min(100vh, 672px)`；横屏仅限制容器宽度，不改变 `vmin` 根字号计算）
 
 ### 何时用 `rem` / 何时用 `px`？
@@ -60,9 +61,9 @@
    - `index.html` 内联首屏防闪烁脚本，在首帧绘制前恢复主题与 `--reading-scale`。
 2. **可读性底线**：
    - 已读帖子标题、时间戳、辅助文案即使降权也必须保证清晰可读（不低于 WCAG AA 次级文本对比度底线）。
-   - 所有可点击按钮的最小触控热区不小于 `var(--tap-min)`（`4.4rem`），并保留 `:focus-visible` 焦点态。
+   - 所有可点击按钮的最小触控热区不小于 `var(--tap-min)`（`2.75rem`，393px 下 `44px`），并保留 `:focus-visible` 焦点态。
 3. **Liquid Glass 严格限制位置、面积与叠层**：
-   - **允许使用**：底部悬浮胶囊 Tabbar、顶部独立圆形/胶囊玻璃按钮、轻量 Toast / PWA 更新条、大型 Sheet 的**顶栏/拖拽把手区域**。
+   - **允许使用**：底部悬浮胶囊 Tabbar、顶部独立圆形/胶囊玻璃按钮、轻量 Toast / PWA 更新条、大型 Sheet 的**顶栏/拖拽把手区域**（优先复用 Konsta UI v5 壳层组件，并显式限制其固定浮层宽度不超过 `var(--vw-max)`）。
    - **禁止使用**：帖子列表卡片、长回复列表项、大型 Sheet 的长滚动内容主体（主体必须用纯色 `--color-surface`）、全屏滚动背景；同一视口内避免多层玻璃上下叠加。
    - **兼容与降级**：基础效果只用 `backdrop-filter: blur() saturate()` + 双层高光描边，禁止依赖 Safari 不支持的 `backdrop-filter: url(#svg-filter)`；通过 `@supports not (backdrop-filter: blur(1px))` 提供实色降级背景 `--glass-fallback-bg`。
 
