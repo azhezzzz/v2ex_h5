@@ -1,4 +1,5 @@
 .prose {
+  min-width: 0;
   max-width: var(--reading-max-width);
   font-size: calc(var(--text-md) * var(--reading-scale));
   line-height: var(--leading-body);
@@ -17,7 +18,7 @@
 .prose ol { list-style: decimal; }
 .prose pre, .prose code { font-family: var(--font-mono); background: var(--color-surface-subtle); }
 .prose code { border-radius: var(--radius-xs); padding: 0 var(--control-gap); }
-.prose pre { overflow-x: auto; padding: var(--shell-gutter); border-radius: var(--radius-sm); white-space: pre; }
+.prose pre { padding: var(--shell-gutter); border-radius: var(--radius-sm); white-space: pre-wrap; }
 .prose pre code { padding: 0; }
 .prose blockquote { border-left: 3px solid var(--color-border-strong); padding: var(--control-gap) var(--shell-gutter); color: var(--color-ink-secondary); }
 .prose table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
