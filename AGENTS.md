@@ -16,7 +16,7 @@
 ## 红线速查（细则见 CONVENTIONS）
 
 - 只用 `npm`；发版只用 `npm run release`；提交信息用英文类型前缀 + 中文描述。
-- 文件路由使用扁平点语法，禁止目录嵌套 `<RouterView>`；壳层组件优先复用 Konsta UI v5，能用 `@vueuse/core` 解决的不自研。
+- 保持简单清晰：常见与核心能力优先复用成熟现成库（Konsta UI v5、`@vueuse/core`、TanStack Query 等），不重复造轮子；文件路由使用扁平点语法，禁止目录嵌套 `<RouterView>`。
 - 样式只用 `tokens.css` 语义 Token；禁止 `lib-flexible` / `postcss-pxtorem`；玻璃只用于悬浮控制层，并提供实色降级。
 - 带 `transform` 的页面容器内禁止 `position: fixed`；禁止用 JS 模拟滚动。
 - Service Worker 严禁缓存 API 请求与 `/app-config.json`。

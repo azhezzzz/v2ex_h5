@@ -7,8 +7,8 @@
 - **核心**：Vue 3.5（`<script setup lang="ts">`）、TypeScript strict、Vite 8、Tailwind CSS v4、`vue-router` v5（内置 `vue-router/vite` 文件路由）、`@vueuse/core`、`konsta` v5、`lucide-vue-next`、`vite-plugin-pwa`。
 - **随阶段引入**：`@tanstack/vue-query` + 官方持久化插件、`idb-keyval`、`dompurify`（Phase 1）；`virtua`、`photoswipe`、`reka-ui`、`embla-carousel-vue` 仅在 Phase 3 确有需要时引入。
 - **原则**：
-  - 能用 `@vueuse/core` 或成熟库解决的不自研；自研只保留薄胶水层。
-  - 没有用到的依赖不安装；文档列出的依赖不代表必须提前安装。
+  - **保持简单清晰，优先使用成熟现成库**：常见与核心能力（UI 组件、数据请求与持久化、本地存储、路由、HTML 清洗、虚拟列表、灯箱、抽屉、工具 hooks 等）直接采用主流成熟库，不重复造轮子；自研代码只保留极薄业务胶水层。
+  - 没有用到的依赖不提前安装，随阶段按需引入。
   - 悬浮壳层与 iOS 基础组件优先复用 Konsta UI v5（不引入 Framework7、Ionic 等接管路由的重框架），固定浮层统一约束 `max-width: var(--vw-max)` 并配合 `glass.css` 做降级。
 - **包管理**：只用 `npm`，提交 `package-lock.json`。
 

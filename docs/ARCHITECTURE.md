@@ -104,7 +104,7 @@ v2ex_h5/
   - [x] 移除 `worker/index.ts`、`tsconfig.worker.json` 与 Vite 开发代理，`wrangler.jsonc` 改为纯静态 Assets 配置
   - [x] 默认站点前缀改为 `https://www.v2ex.com`（统一拼 `/api/...`，兼容末尾 `/` 与 `/api`），`app-config.json` 删除 `defaultCdnBase`
   - [x] `release.yml` 增加 `npx wrangler deploy --dry-run`
-- [ ] **Phase 1 阅读 MVP**：TanStack Query + 匿名快照持久化、DOMPurify；首页热门 / 最新 → 详情 → 回复；KeepAlive + 滚动恢复 + 返回按钮；展示快照刷新。
+- [x] **Phase 1 阅读 MVP**：TanStack Query + 匿名快照持久化、DOMPurify；首页热门 / 最新 → 详情 → 回复；KeepAlive + 滚动恢复 + 返回按钮；展示快照刷新。
 - [ ] **Phase 2 节点与个人库**：节点广场与搜索、固定节点、收藏 / 历史 / 已读。
 - [ ] **Phase 3 体验增强（按真机体感决定）**：下拉刷新、图片灯箱、`@某人` 对话 Sheet、长回复虚拟列表、横滑切 Tab、PWA 独立模式跟手返回。
 - [ ] **Phase 4 可选**：v2 Token（节点翻页、通知）。
