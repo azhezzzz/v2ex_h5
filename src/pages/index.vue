@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
-import { kSegmented, kSegmentedButton } from 'konsta/vue'
-import { useNodesQuery, useTopicListQuery } from '../api/queries'
+import { useTopicListQuery } from '../api/queries'
+import { homeCategories, type HomeFeed } from '../config/homeNodes'
 import PageScaffold from '../components/nav/PageScaffold.vue'
 import TopicRow from '../components/topic/TopicRow.vue'
 import LoadingRows from '../components/topic/LoadingRows.vue'
@@ -11,43 +11,50 @@ import { useDisplaySnapshot } from '../composables/useDisplaySnapshot'
 import { usePreferences } from '../composables/usePreferences'
 
 definePage({ meta: { title: 'V2EX', tab: '/', showTabbar: true, stack: 'root' } })
-const mode = ref<'hot' | 'latest'>('hot')
+const mode = ref<HomeFeed>('latest')
 const { resolvedApiBase } = usePreferences()
 const selectedNode = ref('')
-const nodeDirectory = useNodesQuery()
-const hotNodes = computed(() => [...(nodeDirectory.data.value ?? [])]
-  .sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0) || a.name.localeCompare(b.name, 'en') || a.id - b.id)
-  .slice(0, 12))
+const homeEntries: { name: HomeFeed; title: string }[] = [
+  { name: 'latest', title: '全部' }, { name: 'hot', title: '最热' },
+  ...homeCategories,
+]
+const selectedCategory = computed(() => homeCategories.find(category => category.name === mode.value))
+const sourceTitle = computed(() => selectedNode.value
+  ? homeCategories.flatMap(category => [...category.nodes]).find(node => node.name === selectedNode.value)?.title
+  : homeEntries.find(entry => entry.name === mode.value)?.title)
 const query = useTopicListQuery(mode, selectedNode)
 const { data, error, isPending, isFetching, isError, dataUpdatedAt } = query
 const { displayed, pending, scroll, applyPending } = useDisplaySnapshot(data,
   computed(() => `${resolvedApiBase.value}:${selectedNode.value ? `node:${selectedNode.value}` : mode.value}`))
 const scaffold = useTemplateRef('scaffold')
 watch([mode, selectedNode], () => scaffold.value?.scrollToTop())
-function chooseMode(value: 'hot' | 'latest') { mode.value = value; selectedNode.value = '' }
-function toggleNode(name: string) { selectedNode.value = selectedNode.value === name ? '' : name }
+function chooseEntry(value: HomeFeed) {
+  mode.value = value
+  selectedNode.value = ''
+}
 function showNewContent() { applyPending(); scaffold.value?.scrollToTop() }
 </script>
 
 <template>
   <PageScaffold ref="scaffold" @state="scroll = $event">
+    <div class="node-strip" role="group" aria-label="首页分类">
+      <button v-for="entry in homeEntries"
+        :key="entry.name" class="control text-sm" type="button" :aria-pressed="mode === entry.name"
+        @click="chooseEntry(entry.name)">{{ entry.title }}</button>
+      <a href="https://www.v2ex.com/xna" target="_blank" rel="noopener noreferrer" class="control text-sm" aria-label="VXNA（在新标签页打开）">VXNA ↗</a>
+    </div>
+    <template v-if="selectedCategory">
+      <div class="node-strip" role="group" :aria-label="`${selectedCategory.title}节点`">
+        <button class="control text-sm" type="button" :aria-pressed="!selectedNode" @click="selectedNode = ''">全部</button>
+        <button v-for="node in selectedCategory.nodes" :key="node.name" class="control text-sm" type="button"
+          :aria-pressed="selectedNode === node.name" @click="selectedNode = node.name">{{ node.title }}</button>
+      </div>
+    </template>
+    <p v-if="selectedCategory && !selectedNode" class="text-xs text-ink-secondary">合并本分类下固定节点的近期主题</p>
     <div class="list-toolbar">
-      <k-segmented rounded class="feed-segmented" role="group" aria-label="帖子排序">
-        <k-segmented-button v-for="option in (['latest', 'hot'] as const)" :key="option" class="control" type="button"
-          :active="!selectedNode && mode === option" :aria-pressed="!selectedNode && mode === option"
-          :colors="{ textIos: 'text-ink-secondary', fillTextIos: 'text-ink', fillBgIos: 'bg-surface', clearBgIos: 'bg-transparent' }"
-          @click="chooseMode(option)">{{ option === 'hot' ? '热门' : '全部' }}</k-segmented-button>
-      </k-segmented>
+      <h2 class="section-title" aria-live="polite">{{ sourceTitle }} · 近期主题</h2>
       <button class="control text-sm" type="button" :disabled="isFetching" @click="query.refetch()">{{ isFetching ? '刷新中…' : '刷新' }}</button>
     </div>
-    <div class="node-strip" role="group" aria-label="热门节点">
-      <button v-for="node in hotNodes" :key="node.id" class="control text-sm" type="button"
-        :aria-pressed="selectedNode === node.name" @click="toggleNode(node.name)">{{ node.title }}</button>
-      <RouterLink to="/nodes" class="control shrink-0 whitespace-nowrap text-sm text-ink-secondary">更多节点</RouterLink>
-    </div>
-    <p v-if="nodeDirectory.isError.value && !nodeDirectory.data.value" class="text-sm text-ink-secondary" role="status">
-      节点列表加载失败，<button type="button" class="text-accent underline" @click="nodeDirectory.refetch()">重试</button>
-    </p>
     <Teleport v-if="pending && scroll.active" to="#page-notices">
       <button class="glass control text-sm" type="button" @click="showNewContent">有新内容 · 点此刷新</button>
     </Teleport>

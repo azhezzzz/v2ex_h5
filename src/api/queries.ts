@@ -5,11 +5,13 @@ import { del, get, set } from 'idb-keyval'
 import { computed, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { usePreferences } from '../composables/usePreferences'
 import type { V2exTopic } from './types'
+import { homeCategories, type HomeFeed } from '../config/homeNodes'
+import { mergeNodeTopics } from './mergeNodeTopics'
 import { fetchHotTopics, fetchLatestTopics, fetchTopic, fetchTopicReplies, fetchNode, fetchNodeTopics, fetchNodes } from './v2ex'
 
 const day = 24 * 60 * 60 * 1000
 const storageKey = 'v2ex-anonymous-query-v1'
-const allowed = new Set(['hot', 'latest', 'topic', 'replies', 'node', 'nodeTopics', 'nodes'])
+const allowed = new Set(['hot', 'latest', 'topic', 'replies', 'node', 'nodeTopics', 'nodes', 'categoryNodeTopics'])
 export const queryClient = new QueryClient({ defaultOptions: { queries: {
   staleTime: 2 * 60 * 1000, gcTime: day, retry: 1,
   refetchOnWindowFocus: true, refetchOnReconnect: true,
@@ -78,14 +80,34 @@ const queryKey = (kind: string, parameter?: string) => {
   return parameter === undefined ? base : [...base, parameter]
 }
 
-export function useTopicListQuery(mode: MaybeRefOrGetter<'hot' | 'latest'>, nodeName?: MaybeRefOrGetter<string>) {
-  return useQuery({
-    queryKey: computed(() => toValue(nodeName) ? queryKey('nodeTopics', toValue(nodeName)) : queryKey(toValue(mode))),
+export function useTopicListQuery(mode: MaybeRefOrGetter<HomeFeed>, nodeName?: MaybeRefOrGetter<string>) {
+  const query = useQuery({
+    queryKey: computed(() => toValue(nodeName) ? queryKey('nodeTopics', toValue(nodeName))
+      : ['hot', 'latest'].includes(toValue(mode)) ? queryKey(toValue(mode)) : queryKey('categoryNodeTopics', toValue(mode))),
     queryFn: ({ signal }) => {
       const name = toValue(nodeName)
-      return name ? fetchNodeTopics(name, signal) : toValue(mode) === 'hot' ? fetchHotTopics(signal) : fetchLatestTopics(signal)
+      if (name) return fetchNodeTopics(name, signal)
+      const feed = toValue(mode)
+      if (feed === 'hot') return fetchHotTopics(signal)
+      if (feed === 'latest') return fetchLatestTopics(signal)
+      const category = homeCategories.find(item => item.name === feed)!
+      return mergeNodeTopics(category.nodes.map(node => node.name), name => queryClient.fetchQuery({
+        queryKey: queryKey('nodeTopics', name),
+        queryFn: ({ signal: nodeSignal }) => fetchNodeTopics(name, nodeSignal),
+      }), signal)
     },
   })
+  async function refetch(...args: Parameters<typeof query.refetch>) {
+    const category = !toValue(nodeName) && homeCategories.find(item => item.name === toValue(mode))
+    if (category) {
+      // Explicit refresh bypasses fresh node snapshots; normal category entry reuses them.
+      await Promise.all(category.nodes.map(node => queryClient.invalidateQueries({
+        queryKey: queryKey('nodeTopics', node.name), exact: true, refetchType: 'none',
+      })))
+    }
+    return query.refetch(...args)
+  }
+  return { ...query, refetch }
 }
 export function useTopicDetailQuery(id: MaybeRefOrGetter<string | number>) {
   return useQuery({ queryKey: computed(() => queryKey('topic', String(toValue(id)))),
@@ -94,7 +116,7 @@ export function useTopicDetailQuery(id: MaybeRefOrGetter<string | number>) {
       const source = usePreferences().resolvedApiBase.value
       const lists = queryClient.getQueriesData<V2exTopic[]>({ predicate: query =>
         query.queryKey[0] === 'v1' && query.queryKey[1] === source &&
-        ['hot', 'latest', 'nodeTopics'].includes(String(query.queryKey[2])) })
+        ['hot', 'latest', 'nodeTopics', 'categoryNodeTopics'].includes(String(query.queryKey[2])) })
       return lists.flatMap(([, topics]) => topics ?? []).find(topic => String(topic.id) === String(toValue(id)))
     },
   })
